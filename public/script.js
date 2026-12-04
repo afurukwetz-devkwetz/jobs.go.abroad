@@ -689,56 +689,19 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('feeModal').style.display = 'none';
       };
 
-      // Step 2: On Accept → send OTP and show OTP modal
+      // Step 2: On Accept -> submit application directly (no OTP required)
       document.getElementById('btnAcceptFee').onclick = async () => {
         document.getElementById('feeModal').style.display = 'none';
         const btn = document.getElementById('submitBtn');
-        if (btn) { btn.disabled = true; btn.querySelector('span').innerHTML = '<i class="fas fa-circle-notch fa-spin"></i>&nbsp;&nbsp;Sending Code…'; }
-
-        const sent = await sendOtp();
-        if (!sent) {
-          if (btn) { btn.disabled = false; btn.querySelector('span').innerHTML = '<i class="fas fa-paper-plane"></i>&nbsp;&nbsp;Submit Application'; }
-          return;
-        }
-
-        if (btn) { btn.disabled = false; btn.querySelector('span').innerHTML = '<i class="fas fa-paper-plane"></i>&nbsp;&nbsp;Submit Application'; }
-
-        // Show OTP modal
-        const otpEmailDisplay = document.getElementById('otpEmailDisplay');
-        if (otpEmailDisplay) otpEmailDisplay.textContent = email.toLowerCase().trim();
-        document.getElementById('otpInput').value = '';
-        document.getElementById('otpModal').style.display = 'flex';
-        startOtpTimer();
-      };
-
-      document.getElementById('closeOtpModal').onclick = () => {
-        document.getElementById('otpModal').style.display = 'none';
-        clearInterval(otpTimerInterval);
-      };
-
-      document.getElementById('btnResendOtp').onclick = async () => {
-        document.getElementById('btnResendOtp').disabled = true;
-        const sent = await sendOtp();
-        if (sent) { showToast('A new code has been sent!', 'success'); startOtpTimer(); }
-      };
-
-      // Step 3: Verify OTP and submit application
-      document.getElementById('btnVerifyOtp').onclick = async () => {
-        const enteredOtp = (document.getElementById('otpInput')?.value || '').trim();
-        if (enteredOtp.length !== 6) { showToast('Please enter the 6-digit code from your email.', 'error'); return; }
-
-        const verifyBtn = document.getElementById('btnVerifyOtp');
-        if (verifyBtn) { verifyBtn.disabled = true; verifyBtn.textContent = 'Verifying…'; }
+        if (btn) { btn.disabled = true; btn.querySelector('span').innerHTML = '<i class="fas fa-circle-notch fa-spin"></i>&nbsp;&nbsp;Submitting Application…'; }
 
         try {
-          pendingFormData.append('otp', enteredOtp);
           const base = (typeof API_BASE_URL !== 'undefined' ? API_BASE_URL : '');
-          
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 seconds
-          
-          const res  = await fetch(base + '/api/register', { 
-            method: 'POST', 
+          const timeoutId = setTimeout(() => controller.abort(), 30000);
+
+          const res = await fetch(base + '/api/register', {
+            method: 'POST',
             body: pendingFormData,
             signal: controller.signal
           });
@@ -747,18 +710,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
           if (!res.ok) {
             showToast(data.error || 'Registration failed.', 'error');
-            pendingFormData.delete('otp'); // Allow retry with different OTP
             return;
           }
 
-          // Show success
-          document.getElementById('otpModal').style.display = 'none';
-          clearInterval(otpTimerInterval);
           document.getElementById('successName').textContent  = first;
           document.getElementById('successRef').textContent   = data.refNumber;
           document.getElementById('successBatch').textContent = data.batchCode;
           document.getElementById('successOverlay').style.display = 'flex';
-          
+
           if (typeof confetti === 'function') {
             confetti({
               particleCount: 150,
@@ -767,11 +726,10 @@ document.addEventListener('DOMContentLoaded', function () {
               colors: ['#42a5f5', '#4ade80', '#fbbf24']
             });
           }
-
         } catch (err) {
           showToast(err.name === 'AbortError' ? 'The server took too long to respond. Please check your connection.' : (err.message || 'An error occurred. Please try again.'), 'error');
         } finally {
-          if (verifyBtn) { verifyBtn.disabled = false; verifyBtn.textContent = 'Verify & Submit'; }
+          if (btn) { btn.disabled = false; btn.querySelector('span').innerHTML = '<i class="fas fa-paper-plane"></i>&nbsp;&nbsp;Submit Application'; }
         }
       };
     }); // end form submit

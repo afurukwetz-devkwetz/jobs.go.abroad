@@ -117,17 +117,11 @@ router.post('/', (req, res, next) => {
     } = req.body;
 
     // Basic validation
-    if (!firstName || !lastName || !email || !password || !profession || !otp)
-      return res.status(400).json({ error: 'Required fields missing, including OTP.' });
+    if (!firstName || !lastName || !email || !password || !profession)
+      return res.status(400).json({ error: 'Required fields missing.' });
 
     if (!req.file) {
       return res.status(400).json({ error: 'CV/Resume file is required.' });
-    }
-
-    // Validate OTP
-    const validOtp = await Otp.findOne({ email: email.toLowerCase(), otp });
-    if (!validOtp) {
-      return res.status(400).json({ error: 'Invalid or expired Verification Code.' });
     }
 
     // Duplicate-email check
@@ -168,9 +162,6 @@ router.post('/', (req, res, next) => {
     });
 
     await applicant.save();
-
-    // Delete OTP now that it's used
-    await Otp.deleteOne({ _id: validOtp._id });
 
     // ── SEND EMAILS (non-blocking — runs after response) ─────────────────────
     setImmediate(async () => {
