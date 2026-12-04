@@ -1941,9 +1941,9 @@ label:not(.radio-lbl){
   background: rgba(0, 0, 0, 0.25);
   border-radius: 12px;
   padding: 12px;
-  max-height: 720px;
-  overflow-y: auto;
   border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: visible;
+  max-height: none;
 }
 .resume-sheet {
   background: #ffffff;
@@ -2153,45 +2153,105 @@ label:not(.radio-lbl){
    PRINT STYLESHEET (A4 Clean Vector Export)
    ═══════════════════════════════════════════════════════════ */
 @media print {
-  /* Hide all website clutter */
-  body, html {
+  /* Clean white page */
+  html, body {
     background: #ffffff !important;
+    color: #111827 !important;
     padding: 0 !important;
     margin: 0 !important;
+    width: 100% !important;
+    height: auto !important;
   }
-  body * {
-    visibility: hidden;
-  }
-  .page-wrap, .site-header, .tabs, .hero-intro, .batch-urgency, 
-  .services-section, .faq-section, .modal-overlay, .ra-editor-col,
-  .ra-header, .ra-score-card, .ra-preview-toolbar, .btn-attach-application,
-  .ra-preview-footer, .switch-link, .ra-mobile-nav {
+
+  /* Hide all website chrome, hero, navbar, forms, and backgrounds */
+  .site-top-bar,
+  .site-header,
+  .hero-intro,
+  .tabs,
+  .batch-urgency,
+  .step-wrapper,
+  #panelReg,
+  #panelTrack,
+  .ra-header,
+  .ra-score-card,
+  .ra-mobile-nav,
+  .ra-editor-col,
+  .ra-editor-col.mob-hidden,
+  .ra-preview-toolbar,
+  .btn-attach-application,
+  .resume-live-status-bar,
+  .ra-preview-footer,
+  .services-section,
+  .faq-section,
+  .switch-link,
+  .modal-overlay,
+  .whatsapp-float,
+  #wa-float-btn,
+  footer,
+  #toast-container {
     display: none !important;
   }
-  /* Show only the resume document on pristine A4 */
-  #resumeDocument, #resumeDocument * {
+
+  /* Make all parent containers unconstrained and transparent */
+  .page-wrap,
+  .card,
+  #panelResume,
+  #panelResume[hidden],
+  .ra-grid,
+  .ra-preview-col,
+  .ra-preview-col.mob-hidden,
+  .ra-preview-sticky,
+  .resume-sheet-wrapper {
+    display: block !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    position: static !important;
     visibility: visible !important;
   }
+
+  /* Style the resume sheet for crisp A4 print */
   #resumeDocument {
-    position: absolute !important;
-    top: 0 !important;
-    left: 0 !important;
+    display: block !important;
+    position: static !important;
     width: 100% !important;
-    min-height: 100% !important;
+    max-width: 100% !important;
+    background: #ffffff !important;
+    color: #1f2937 !important;
     box-shadow: none !important;
-    border-radius: 0 !important;
-    padding: 20mm !important;
+    border: none !important;
+    padding: 10mm 12mm !important;
     margin: 0 !important;
-    background: #fff !important;
-    color: #000 !important;
+    min-height: auto !important;
+    visibility: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
+
+  #resumeDocument * {
+    visibility: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Prevent awkward page break cuts */
+  .res-doc-section, .res-doc-job, .res-doc-header, .res-doc-edu-grid {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
   @page {
     size: A4 portrait;
     margin: 10mm;
   }
 }
-
-
 /* .tab-responsive-rules */
 .tabs {
   position: relative;

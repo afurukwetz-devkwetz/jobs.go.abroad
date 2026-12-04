@@ -1,49 +1,144 @@
 /**
  * emailService.js — Shared email helper for Global Job Connect
- * Uses SendGrid SDK directly (not SMTP) to avoid port 587 blocks on Render.
+ * Supports SendGrid SDK, Resend HTTPS API, and Nodemailer SMTP fallback.
  */
 
 const sgMail = require('@sendgrid/mail');
+const nodemailer = require('nodemailer');
 
 const SENDGRID_CONFIGURED = !!process.env.SENDGRID_API_KEY;
+const RESEND_CONFIGURED   = !!process.env.RESEND_API_KEY;
+const SMTP_USER           = process.env.SMTP_USER || process.env.EMAIL_USER;
+const SMTP_PASS           = process.env.SMTP_PASS || process.env.EMAIL_PASS;
+const SMTP_HOST           = process.env.SMTP_HOST || (SMTP_USER && SMTP_USER.toLowerCase().includes('@gmail.') ? 'smtp.gmail.com' : '');
+const SMTP_PORT           = Number(process.env.SMTP_PORT || 587);
+const SMTP_CONFIGURED     = !!(SMTP_HOST && SMTP_USER && SMTP_PASS);
+
 if (SENDGRID_CONFIGURED) {
   sgMail.setApiKey(process.env.SENDGRID_API_KEY);
   console.log('✅ [EmailService] SendGrid SDK initialised.');
-} else {
-  console.warn('⚠️ [EmailService] SENDGRID_API_KEY not set — emails will be mocked.');
+}
+if (RESEND_CONFIGURED) {
+  console.log('✅ [EmailService] Resend HTTPS API configured.');
+}
+if (SMTP_CONFIGURED) {
+  console.log(`✅ [EmailService] Nodemailer SMTP configured (${SMTP_HOST}:${SMTP_PORT}).`);
+}
+if (!SENDGRID_CONFIGURED && !RESEND_CONFIGURED && !SMTP_CONFIGURED) {
+  console.warn('⚠️ [EmailService] No email provider configured (set RESEND_API_KEY, SENDGRID_API_KEY, or SMTP_HOST/EMAIL_USER/EMAIL_PASS).');
 }
 
-const FROM_EMAIL = process.env.SENDGRID_FROM_EMAIL || process.env.EMAIL_USER || 'noreply@globaljobconnect.com';
+const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || process.env.SENDGRID_FROM_EMAIL || process.env.EMAIL_USER || 'noreply@globaljobconnect.com';
 const FROM_NAME  = 'Global Job Connect';
 const SITE       = process.env.FRONTEND_URL || 'https://globaljobconnect.online';
 
-console.log(`📧 [EmailService] Sending from: ${FROM_EMAIL} | SendGrid configured: ${SENDGRID_CONFIGURED}`);
+let smtpTransporter = null;
+function getSmtpTransporter() {
+  if (!smtpTransporter && SMTP_CONFIGURED) {
+    smtpTransporter = nodemailer.createTransport({
+      host: SMTP_HOST,
+      port: SMTP_PORT,
+      secure: SMTP_PORT === 465,
+      auth: { user: SMTP_USER, pass: SMTP_PASS },
+      connectionTimeout: 15000,
+      greetingTimeout: 15000,
+      socketTimeout: 15000,
+    });
+  }
+  return smtpTransporter;
+}
 
+console.log(`📧 [EmailService] Sending from: ${FROM_EMAIL} | Providers: SendGrid=${SENDGRID_CONFIGURED}, Resend=${RESEND_CONFIGURED}, SMTP=${SMTP_CONFIGURED}`);
+
+function getEmailHealth() {
+  return {
+    sendgrid: SENDGRID_CONFIGURED,
+    resend: RESEND_CONFIGURED,
+    smtp: SMTP_CONFIGURED,
+    from_email: FROM_EMAIL,
+  };
+}
 
 /**
- * Core send helper — uses SendGrid SDK (HTTPS API, not SMTP).
- * Returns true on success, false on failure (never throws).
+ * Core send helper — tries configured providers in order (Resend -> SendGrid -> SMTP).
+ * Awaits delivery and returns true on success, false on failure (never throws).
  */
 async function sendMail({ to, subject, html }) {
-  if (!SENDGRID_CONFIGURED) {
+  const anyConfigured = RESEND_CONFIGURED || SENDGRID_CONFIGURED || SMTP_CONFIGURED;
+  if (!anyConfigured) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error(`❌ [EmailService] Cannot send to ${to} — no email provider configured in production.`);
+      return false;
+    }
     console.log(`📩 [Mock Email] To: ${to} | Subject: ${subject}`);
-    return true; // treat mock as success so flow continues
+    return true; // Allow local dev testing without API keys
   }
 
-  // Fire and forget (Background sending to avoid blocking HTTP response)
-  sgMail.send({
-    to,
-    from: { email: FROM_EMAIL, name: FROM_NAME },
-    subject,
-    html,
-  }).then(() => {
-    console.log(`✅ [Email] Sent → ${to} | ${subject}`);
-  }).catch(err => {
-    const details = err.response?.body?.errors || err.message;
-    console.error('❌ [SendGrid Error]:', JSON.stringify(details));
-  });
+  // 1. Try Resend HTTPS API (port 443, reliable on Render)
+  if (RESEND_CONFIGURED) {
+    try {
+      const resendFrom = process.env.RESEND_FROM_EMAIL || FROM_EMAIL;
+      const resp = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: `${FROM_NAME} <${resendFrom}>`,
+          to: Array.isArray(to) ? to : [to],
+          subject,
+          html,
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (resp.ok) {
+        console.log(`✅ [Email:Resend] Sent → ${to} | ${subject}`);
+        return true;
+      }
+      const errBody = await resp.text();
+      console.error(`❌ [Resend Error ${resp.status}]:`, errBody);
+    } catch (err) {
+      console.error('❌ [Resend Error]:', err.message);
+    }
+  }
 
-  return true; // Return immediately to speed up UI
+  // 2. Try SendGrid HTTPS API
+  if (SENDGRID_CONFIGURED) {
+    try {
+      const sgFrom = process.env.SENDGRID_FROM_EMAIL || FROM_EMAIL;
+      await sgMail.send({
+        to,
+        from: { email: sgFrom, name: FROM_NAME },
+        subject,
+        html,
+      });
+      console.log(`✅ [Email:SendGrid] Sent → ${to} | ${subject}`);
+      return true;
+    } catch (err) {
+      const details = err.response?.body?.errors || err.message;
+      console.error('❌ [SendGrid Error]:', JSON.stringify(details));
+    }
+  }
+
+  // 3. Try Nodemailer SMTP fallback
+  if (SMTP_CONFIGURED) {
+    try {
+      const transporter = getSmtpTransporter();
+      await transporter.sendMail({
+        from: `"${FROM_NAME}" <${SMTP_USER}>`,
+        to,
+        subject,
+        html,
+      });
+      console.log(`✅ [Email:SMTP] Sent → ${to} | ${subject}`);
+      return true;
+    } catch (err) {
+      console.error('❌ [SMTP Error]:', err.message);
+    }
+  }
+
+  return false;
 }
 
 // ── Send OTP email ─────────────────────────────────────────────────────────────
@@ -436,4 +531,4 @@ async function sendSupportClosedEmail({ firstName, email }) {
   });
 }
 
-module.exports = { sendVerificationEmail, sendRefNumberEmail, sendStatusEmail, sendStageUpdateEmail, sendOtpEmail, sendCustomEmail, sendDocumentRequestEmail, sendWelcomeOnboardingEmail, sendSupportReplyEmail, sendSupportClosedEmail };
+module.exports = { getEmailHealth, sendVerificationEmail, sendRefNumberEmail, sendStatusEmail, sendStageUpdateEmail, sendOtpEmail, sendCustomEmail, sendDocumentRequestEmail, sendWelcomeOnboardingEmail, sendSupportReplyEmail, sendSupportClosedEmail };

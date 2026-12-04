@@ -1651,36 +1651,7 @@ function loadResumeDataIntoForm(data) {
   updateResumePreview();
 }
 
-// ── Export & Attach Actions (With Unconstrained Clone to Prevent Clipping) ──
-
-function getCleanResumeExportClone() {
-  const doc = document.getElementById('resumeDocument');
-  if (!doc) return null;
-  
-  const clone = doc.cloneNode(true);
-  clone.id = 'resumeDocExportClone';
-  
-  // Apply unconstrained A4 layout dimensions
-  clone.style.width = '794px';        // 210mm A4 width at 96 DPI
-  clone.style.maxWidth = '794px';
-  clone.style.minHeight = '1123px';   // 297mm A4 height at 96 DPI
-  clone.style.height = 'auto';
-  clone.style.maxHeight = 'none';
-  clone.style.overflow = 'visible';
-  clone.style.position = 'fixed';
-  clone.style.top = '0';
-  clone.style.left = '-10000px';      // Hidden offscreen
-  clone.style.margin = '0';
-  clone.style.boxShadow = 'none';
-  clone.style.borderRadius = '0';
-  clone.style.padding = '28px 32px';
-  clone.style.background = '#ffffff';
-  clone.style.color = '#1f2937';
-  clone.style.zIndex = '-99999';
-
-  document.body.appendChild(clone);
-  return clone;
-}
+// ── Export & Attach Actions (Direct Capture, 0 Clipping, Full Details) ──
 
 async function attachResumeToApplication() {
   const nameInput = document.getElementById('raName');
@@ -1706,14 +1677,29 @@ async function attachResumeToApplication() {
     btn.querySelector('.btn-attach-title').textContent = 'Generating Full PDF & Attaching...';
   }
 
-  const clone = getCleanResumeExportClone();
+  const doc = document.getElementById('resumeDocument');
+  const previewCol = document.getElementById('raPreviewCol');
+  const wasMobHidden = previewCol && previewCol.classList.contains('mob-hidden');
+  if (wasMobHidden) {
+    previewCol.classList.remove('mob-hidden');
+  }
+
+  const prevScrollY = window.scrollY;
+  window.scrollTo(0, 0);
+
+  const origShadow = doc ? doc.style.boxShadow : '';
+  const origTransition = doc ? doc.style.transition : '';
+  if (doc) {
+    doc.style.boxShadow = 'none';
+    doc.style.transition = 'none';
+  }
 
   try {
     let pdfFile = null;
 
-    if (window.html2pdf && clone) {
+    if (window.html2pdf && doc) {
       const opt = {
-        margin: [6, 6, 6, 6],
+        margin: [8, 8, 8, 8],
         filename: fileName,
         image: { type: 'jpeg', quality: 0.98 },
         html2canvas: { 
@@ -1721,17 +1707,15 @@ async function attachResumeToApplication() {
           useCORS: true, 
           logging: false,
           scrollY: 0,
-          scrollX: 0,
-          windowWidth: 800
+          scrollX: 0
         },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
         pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
       };
-      const blob = await html2pdf().set(opt).from(clone).outputPdf('blob');
+      const blob = await html2pdf().set(opt).from(doc).outputPdf('blob');
       pdfFile = new File([blob], fileName, { type: 'application/pdf' });
     } else {
       // Fallback HTML/DOC blob
-      const doc = document.getElementById('resumeDocument');
       const content = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${name} Resume</title><style>${document.querySelector('style')?.innerHTML || ''}</style></head><body>${doc ? doc.outerHTML : ''}</body></html>`;
       const blob = new Blob([content], { type: 'application/msword' });
       pdfFile = new File([blob], `${cleanName}_International_Resume.doc`, { type: 'application/msword' });
@@ -1787,7 +1771,14 @@ async function attachResumeToApplication() {
     console.error('Error attaching resume:', err);
     showToast('Could not auto-generate PDF: ' + err.message + '. Please use Download PDF instead.', 'error');
   } finally {
-    if (clone) clone.remove();
+    if (doc) {
+      doc.style.boxShadow = origShadow;
+      doc.style.transition = origTransition;
+    }
+    if (wasMobHidden && previewCol) {
+      previewCol.classList.add('mob-hidden');
+    }
+    window.scrollTo(0, prevScrollY);
     if (btn) {
       btn.disabled = false;
       btn.style.opacity = '';
@@ -1797,6 +1788,9 @@ async function attachResumeToApplication() {
 }
 
 async function downloadResumePdf() {
+  const doc = document.getElementById('resumeDocument');
+  if (!doc) return;
+
   const name = document.getElementById('raName')?.value.trim() || 'Applicant';
   const cleanName = name.replace(/[^a-zA-Z0-9]/g, '_');
   const fileName = `${cleanName}_International_Resume.pdf`;
@@ -1808,87 +1802,73 @@ async function downloadResumePdf() {
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> PDF...';
   }
 
-  const clone = getCleanResumeExportClone();
+  showToast('Generating your complete PDF with all details...', 'info');
 
-  if (window.html2pdf && clone) {
-    showToast('Generating your complete PDF with all details...', 'info');
-    const opt = {
-      margin: [6, 6, 6, 6],
-      filename: fileName,
-      image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: { 
-        scale: 2, 
-        useCORS: true, 
-        logging: false,
-        scrollY: 0,
-        scrollX: 0,
-        windowWidth: 800
-      },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-    };
-    try {
-      await html2pdf().set(opt).from(clone).save();
+  const previewCol = document.getElementById('raPreviewCol');
+  const wasMobHidden = previewCol && previewCol.classList.contains('mob-hidden');
+  if (wasMobHidden) {
+    previewCol.classList.remove('mob-hidden');
+  }
+
+  const prevScrollY = window.scrollY;
+  window.scrollTo(0, 0);
+
+  const origShadow = doc.style.boxShadow;
+  const origTransition = doc.style.transition;
+  doc.style.boxShadow = 'none';
+  doc.style.transition = 'none';
+
+  const opt = {
+    margin: [8, 8, 8, 8],
+    filename: fileName,
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { 
+      scale: 2, 
+      useCORS: true, 
+      logging: false,
+      scrollY: 0,
+      scrollX: 0
+    },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+  };
+
+  try {
+    if (window.html2pdf) {
+      await html2pdf().set(opt).from(doc).save();
       showToast('Full PDF downloaded successfully!', 'success');
-    } catch (err) {
-      console.error('html2pdf download error:', err);
-      printResume();
-    } finally {
-      clone.remove();
-      if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+    } else {
+      window.print();
     }
-  } else {
-    if (clone) clone.remove();
-    printResume();
+  } catch (err) {
+    console.error('html2pdf download error:', err);
+    window.print();
+  } finally {
+    doc.style.boxShadow = origShadow;
+    doc.style.transition = origTransition;
+    if (wasMobHidden && previewCol) {
+      previewCol.classList.add('mob-hidden');
+    }
+    window.scrollTo(0, prevScrollY);
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
   }
 }
 
 function printResume() {
-  const doc = document.getElementById('resumeDocument');
-  if (!doc) return;
-  
-  const printWindow = window.open('', '_blank', 'width=850,height=1000');
-  if (!printWindow) {
-    window.print();
-    return;
+  const previewCol = document.getElementById('raPreviewCol');
+  const wasMobHidden = previewCol && previewCol.classList.contains('mob-hidden');
+  if (wasMobHidden) {
+    previewCol.classList.remove('mob-hidden');
   }
-  
-  const css = `
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Inter', sans-serif; background: #fff; color: #1f2937; padding: 18mm 16mm; font-size: 11.5px; line-height: 1.45; }
-    .res-doc-header { border-bottom: 2px solid #1565c0; padding-bottom: 10px; margin-bottom: 12px; }
-    .res-doc-name { font-size: 20px; font-weight: 800; color: #0f172a; margin-bottom: 3px; }
-    .res-doc-title { font-size: 12px; font-weight: 700; color: #1565c0; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; }
-    .res-doc-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 10.5px; color: #475569; }
-    .res-doc-section { margin-bottom: 12px; page-break-inside: avoid; break-inside: avoid; }
-    .res-doc-sec-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #1565c0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; margin-bottom: 6px; }
-    .res-doc-summary { font-size: 11px; color: #334155; line-height: 1.55; text-align: justify; }
-    .res-doc-skills { display: flex; flex-wrap: wrap; gap: 4px; }
-    .res-doc-skill-badge { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 4px; }
-    .res-doc-job { margin-bottom: 9px; page-break-inside: avoid; break-inside: avoid; }
-    .res-doc-job-head { display: flex; justify-content: space-between; align-items: baseline; }
-    .res-doc-job-title { font-size: 11.5px; font-weight: 700; color: #0f172a; }
-    .res-doc-job-dates { font-size: 10px; font-weight: 600; color: #64748b; }
-    .res-doc-job-sub { font-size: 10.5px; font-weight: 600; color: #1565c0; margin-bottom: 3px; }
-    .res-doc-job-bullets { padding-left: 15px; font-size: 10.5px; color: #334155; line-height: 1.45; }
-    .res-doc-edu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; page-break-inside: avoid; break-inside: avoid; }
-    .res-doc-edu-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 5px 8px; }
-    .res-doc-edu-degree { font-size: 11px; font-weight: 700; color: #0f172a; }
-    .res-doc-edu-school { font-size: 10px; color: #475569; }
-    .res-doc-license-box { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 4px; padding: 5px 8px; }
-    .res-doc-license-title { font-size: 11px; font-weight: 700; color: #166534; }
-    .res-doc-license-num { font-size: 10px; font-weight: 600; color: #15803d; }
-    @page { size: A4 portrait; margin: 10mm; }
-  `;
-  
-  printWindow.document.write(`<!DOCTYPE html><html><head><title>${document.getElementById('raName')?.value || 'Resume'} - Full Print</title><style>${css}</style></head><body>${doc.innerHTML}</body></html>`);
-  printWindow.document.close();
-  printWindow.focus();
-  setTimeout(() => {
-    printWindow.print();
-    printWindow.close();
-  }, 400);
+  window.print();
+  if (wasMobHidden && previewCol) {
+    setTimeout(() => {
+      previewCol.classList.add('mob-hidden');
+    }, 1000);
+  }
 }
 
 function copyResumeText() {

@@ -42,6 +42,8 @@ const globalLimiter = rateLimit({
 
 app.use(globalLimiter);
 
+const { getEmailHealth } = require('./middleware/emailService');
+
 // API Routes
 app.get('/api/health', (req, res) => {
   res.json({ 
@@ -51,7 +53,8 @@ app.get('/api/health', (req, res) => {
       has_mongo: !!process.env.MONGO_URI,
       has_jwt: !!process.env.JWT_SECRET,
       has_admin_email: !!process.env.ADMIN_EMAIL,
-      port: process.env.PORT || 3000
+      port: process.env.PORT || 3000,
+      email: getEmailHealth()
     }
   });
 });

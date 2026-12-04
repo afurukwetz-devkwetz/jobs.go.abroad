@@ -7,11 +7,13 @@ const { sendOtpEmail } = require('../middleware/emailService');
 // POST /api/verify/send-otp
 router.post('/send-otp', async (req, res) => {
   try {
-    const { email } = req.body;
-    if (!email) return res.status(400).json({ error: 'Email is required' });
+    const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'A valid email address is required' });
+    }
 
     // Check if applicant already exists
-    const existing = await Applicant.findOne({ email: email.toLowerCase() });
+    const existing = await Applicant.findOne({ email: cleanEmail });
     if (existing) {
       return res.status(400).json({ error: 'An application with this email already exists.' });
     }
@@ -21,15 +23,15 @@ router.post('/send-otp', async (req, res) => {
 
     // Upsert OTP in database (save BEFORE sending email)
     await Otp.findOneAndUpdate(
-      { email: email.toLowerCase() },
+      { email: cleanEmail },
       { otp: otpCode, createdAt: Date.now() },
       { upsert: true, returnDocument: 'after' }
     );
 
-    // Send email via SendGrid SDK (returns true/false, never throws)
-    const sent = await sendOtpEmail({ email: email.toLowerCase(), otp: otpCode });
+    // Send email via configured provider (awaits delivery, returns true/false, never throws)
+    const sent = await sendOtpEmail({ email: cleanEmail, otp: otpCode });
     if (!sent) {
-      console.error('❌ [OTP Error]: SendGrid failed to deliver email to:', email);
+      console.error('❌ [OTP Error]: Email provider failed to deliver OTP to:', cleanEmail);
       return res.status(500).json({ error: 'Could not send verification email. Please check your email address or try again later.' });
     }
 
