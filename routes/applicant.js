@@ -2,8 +2,43 @@ const express   = require('express');
 const router    = express.Router();
 const bcrypt    = require('bcryptjs');
 const jwt       = require('jsonwebtoken');
+const multer    = require('multer');
 const Applicant = require('../models/Applicant');
 const { authLimiter } = require('../middleware/rateLimiter');
+
+/**
+ * Verify applicant Bearer JWT and attach req.applicantId.
+ */
+function requireApplicantAuth(req, res, next) {
+  const auth = req.headers.authorization;
+  if (!auth || !auth.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Authentication required.' });
+  }
+  try {
+    const decoded = jwt.verify(auth.split(' ')[1], process.env.JWT_SECRET);
+    if (decoded.role !== 'applicant') {
+      return res.status(403).json({ error: 'Access denied.' });
+    }
+    req.applicantId = decoded.id;
+    next();
+  } catch {
+    return res.status(401).json({ error: 'Session expired. Please log in again.' });
+  }
+}
+
+/**
+ * Create a multer instance using Cloudinary if configured, or local uploads/ otherwise.
+ */
+function createDocUpload() {
+  const CLOUDINARY_OK = process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET;
+  if (CLOUDINARY_OK) {
+    const cloudinary = require('../config/cloudinary');
+    const { CloudinaryStorage } = require('multer-storage-cloudinary');
+    const storage = new CloudinaryStorage({ cloudinary, params: { folder: 'cosnurses_docs', resource_type: 'auto' } });
+    return multer({ storage, limits: { fileSize: 5 * 1024 * 1024 } });
+  }
+  return multer({ dest: 'uploads/', limits: { fileSize: 5 * 1024 * 1024 } });
+}
 
 // POST /api/applicant/login
 router.post('/login', authLimiter, async (req, res) => {
@@ -40,24 +75,9 @@ router.post('/login', authLimiter, async (req, res) => {
 });
 
 // GET /api/applicant/me  — returns own profile (JWT required)
-router.get('/me', async (req, res) => {
+router.get('/me', requireApplicantAuth, async (req, res) => {
   try {
-    const auth = req.headers.authorization;
-    if (!auth || !auth.startsWith('Bearer '))
-      return res.status(401).json({ error: 'Authentication required.' });
-
-    const token = auth.split(' ')[1];
-    let decoded;
-    try {
-      decoded = jwt.verify(token, process.env.JWT_SECRET);
-    } catch {
-      return res.status(401).json({ error: 'Session expired. Please log in again.' });
-    }
-
-    if (decoded.role !== 'applicant')
-      return res.status(403).json({ error: 'Access denied.' });
-
-    const applicant = await Applicant.findById(decoded.id).select('-password -verificationToken');
+    const applicant = await Applicant.findById(req.applicantId).select('-password -verificationToken');
     if (!applicant) return res.status(404).json({ error: 'Applicant not found.' });
 
     res.json(applicant);
@@ -67,34 +87,59 @@ router.get('/me', async (req, res) => {
   }
 });
 
-// POST /api/applicant/upload-doc — applicant uploads a requested document
-router.post('/upload-doc', async (req, res) => {
+// PUT /api/applicant/profile — applicant updates own contact & profile details on the portal
+router.put('/profile', requireApplicantAuth, async (req, res) => {
   try {
-    const auth = req.headers.authorization;
-    if (!auth || !auth.startsWith('Bearer ')) return res.status(401).json({ error: 'Authentication required.' });
+    const { phone, country, experience, qualification, bio } = req.body;
+    const updates = {};
+    if (phone !== undefined)         updates.phone = String(phone).trim().slice(0, 40);
+    if (country !== undefined)       updates.country = String(country).trim().slice(0, 80);
+    if (experience !== undefined)    updates.experience = String(experience).trim().slice(0, 40);
+    if (qualification !== undefined) updates.qualification = String(qualification).trim().slice(0, 120);
+    if (bio !== undefined)           updates.bio = String(bio).replace(/[<>]/g, '').trim().slice(0, 1000);
 
-    const jwt = require('jsonwebtoken');
-    let decoded;
-    try { decoded = jwt.verify(auth.split(' ')[1], process.env.JWT_SECRET); }
-    catch { return res.status(401).json({ error: 'Session expired.' }); }
+    const applicant = await Applicant.findByIdAndUpdate(
+      req.applicantId,
+      { $set: updates },
+      { returnDocument: 'after' }
+    ).select('-password -verificationToken');
 
-    if (decoded.role !== 'applicant') return res.status(403).json({ error: 'Access denied.' });
+    if (!applicant) return res.status(404).json({ error: 'Applicant not found.' });
+    res.json({ success: true, applicant });
+  } catch (err) {
+    console.error('❌ [Applicant Profile Update]:', err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
 
-    // Set up multer dynamically
-    const multer = require('multer');
-    const path   = require('path');
-    let upload;
+// POST /api/applicant/update-cv — applicant updates/replaces their main CV from the portal
+router.post('/update-cv', requireApplicantAuth, async (req, res) => {
+  try {
+    const upload = createDocUpload();
+    upload.single('file')(req, res, async function(err) {
+      if (err) return res.status(400).json({ error: 'File upload error: ' + err.message });
+      if (!req.file) return res.status(400).json({ error: 'No CV file provided.' });
 
-    const CLOUDINARY_OK = process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET;
-    if (CLOUDINARY_OK) {
-      const cloudinary  = require('../config/cloudinary');
-      const { CloudinaryStorage } = require('multer-storage-cloudinary');
-      const storage = new CloudinaryStorage({ cloudinary, params: { folder: 'cosnurses_docs', resource_type: 'auto' } });
-      upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 } });
-    } else {
-      upload = multer({ dest: 'uploads/', limits: { fileSize: 5 * 1024 * 1024 } });
-    }
+      const fileUrl = req.file.path || req.file.filename;
+      const applicant = await Applicant.findByIdAndUpdate(
+        req.applicantId,
+        { $set: { cvFile: fileUrl } },
+        { returnDocument: 'after' }
+      ).select('-password -verificationToken');
 
+      if (!applicant) return res.status(404).json({ error: 'Applicant not found.' });
+      res.json({ success: true, url: fileUrl });
+    });
+  } catch (err) {
+    console.error('❌ [Update CV]:', err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
+// POST /api/applicant/upload-doc — applicant uploads a requested document
+router.post('/upload-doc', requireApplicantAuth, async (req, res) => {
+  try {
+    const upload = createDocUpload();
     upload.single('file')(req, res, async function(err) {
       if (err) return res.status(400).json({ error: 'File upload error: ' + err.message });
       if (!req.file) return res.status(400).json({ error: 'No file provided.' });
@@ -102,7 +147,7 @@ router.post('/upload-doc', async (req, res) => {
       const { docId } = req.body;
       const fileUrl = req.file.path || req.file.filename;
 
-      const applicant = await Applicant.findById(decoded.id);
+      const applicant = await Applicant.findById(req.applicantId);
       if (!applicant) return res.status(404).json({ error: 'Applicant not found.' });
 
       const doc = applicant.requestedDocuments.id(docId);
@@ -121,6 +166,43 @@ router.post('/upload-doc', async (req, res) => {
     });
   } catch (err) {
     console.error('❌ [Upload Doc]:', err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
+// POST /api/applicant/submit-doc — applicant proactively submits a supporting document on the portal
+router.post('/submit-doc', requireApplicantAuth, async (req, res) => {
+  try {
+    const upload = createDocUpload();
+    upload.single('file')(req, res, async function(err) {
+      if (err) return res.status(400).json({ error: 'File upload error: ' + err.message });
+      if (!req.file) return res.status(400).json({ error: 'No file provided.' });
+
+      const label = String(req.body?.label || '').trim().slice(0, 100);
+      if (!label) return res.status(400).json({ error: 'Document name/type is required.' });
+
+      const fileUrl = req.file.path || req.file.filename;
+      const applicant = await Applicant.findByIdAndUpdate(
+        req.applicantId,
+        {
+          $push: {
+            requestedDocuments: {
+              label,
+              uploadedUrl: fileUrl,
+              requestedAt: new Date(),
+              status: 'Pending',
+              adminNote: ''
+            }
+          }
+        },
+        { returnDocument: 'after' }
+      );
+
+      if (!applicant) return res.status(404).json({ error: 'Applicant not found.' });
+      res.json({ success: true, url: fileUrl, label });
+    });
+  } catch (err) {
+    console.error('❌ [Submit Doc]:', err);
     res.status(500).json({ error: 'Server error.' });
   }
 });

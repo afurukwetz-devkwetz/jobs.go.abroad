@@ -6,9 +6,8 @@ const fs         = require('fs');
 const bcrypt     = require('bcryptjs');
 const crypto     = require('crypto');
 const Applicant  = require('../models/Applicant');
-const Otp        = require('../models/Otp');
 const Batch      = require('../models/Batch');
-const { sendVerificationEmail, sendRefNumberEmail, sendWelcomeOnboardingEmail } = require('../middleware/emailService');
+const { sendRefNumberEmail, sendWelcomeOnboardingEmail } = require('../middleware/emailService');
 
 // ── STORAGE STRATEGY ─────────────────────────────────────────────────────────
 const CLOUDINARY_CONFIGURED =
@@ -113,7 +112,7 @@ router.post('/', (req, res, next) => {
       firstName, lastName, email, phone, dob, gender,
       profession, experience, country, qualification, bio, password,
       destinations, destOther, englishQuals, professionalRegs,
-      germanLevel, docsAvailable, qualDeclarations, otp,
+      germanLevel, docsAvailable, qualDeclarations,
     } = req.body;
 
     // Basic validation

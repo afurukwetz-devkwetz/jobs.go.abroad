@@ -328,6 +328,20 @@
       </div>
     </div>
 
+    <!-- Action Required Banner (shown automatically when docs are requested/rejected) -->
+    <div id="actionBanner" style="display:none;margin-bottom:18px;padding:14px 18px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.4);border-radius:12px;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <i class="fas fa-bell" style="color:#fbbf24;font-size:1.25rem;"></i>
+        <div>
+          <strong style="color:#fcd34d;font-size:0.92rem;display:block;" id="actionBannerTitle">Document Action Required</strong>
+          <span style="color:rgba(255,255,255,0.75);font-size:0.82rem;" id="actionBannerText"></span>
+        </div>
+      </div>
+      <button type="button" onclick="document.getElementById('documentsSection').scrollIntoView({behavior:'smooth'})" style="background:#f59e0b;color:#0f172a;border:none;padding:8px 14px;border-radius:8px;font-weight:700;font-size:0.8rem;cursor:pointer;">
+        <i class="fas fa-upload"></i> Upload Now
+      </button>
+    </div>
+
     <!-- Application Progress -->
     <div class="section-card">
       <h3><i class="fas fa-route"></i> Application Progress</h3>
@@ -338,32 +352,98 @@
       </div>
     </div>
 
-    <!-- Personal Info -->
+    <!-- Personal Info (with direct portal edit) -->
     <div class="section-card">
-      <h3><i class="fas fa-user-circle"></i> Your Information</h3>
-      <div class="info-grid">
-        <div class="info-item"><label>Email</label><span id="infoEmail"></span></div>
-        <div class="info-item"><label>Phone</label><span id="infoPhone"></span></div>
-        <div class="info-item"><label>Date of Birth</label><span id="infoDob"></span></div>
-        <div class="info-item"><label>Gender</label><span id="infoGender"></span></div>
-        <div class="info-item"><label>Country</label><span id="infoCountry"></span></div>
-        <div class="info-item"><label>Experience</label><span id="infoExperience"></span></div>
-        <div class="info-item"><label>Qualification</label><span id="infoQualification"></span></div>
-        <div class="info-item"><label>Batch</label><span id="infoBatch"></span></div>
-        <div class="info-item"><label>Applied On</label><span id="infoAppliedOn"></span></div>
-        <div class="info-item"><label>Last Login</label><span id="infoLastLogin"></span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+        <h3 style="margin:0;"><i class="fas fa-user-circle"></i> Your Information</h3>
+        <button type="button" id="btnToggleEditProfile" onclick="toggleProfileEdit()" style="background:rgba(21,101,192,0.2);border:1px solid rgba(66,165,245,0.35);color:#90caf9;padding:6px 14px;border-radius:8px;font-size:0.8rem;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+          <i class="fas fa-pen"></i> Edit Details
+        </button>
       </div>
-      <div style="margin-top:16px;">
-        <label style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.5px;color:var(--muted);font-weight:600;">About / Bio</label>
-        <p id="infoBio" style="margin-top:6px;font-size:0.9rem;color:rgba(255,255,255,0.7);line-height:1.6;"></p>
+      <div id="infoReadView">
+        <div class="info-grid">
+          <div class="info-item"><label>Email</label><span id="infoEmail"></span></div>
+          <div class="info-item"><label>Phone</label><span id="infoPhone"></span></div>
+          <div class="info-item"><label>Date of Birth</label><span id="infoDob"></span></div>
+          <div class="info-item"><label>Gender</label><span id="infoGender"></span></div>
+          <div class="info-item"><label>Country</label><span id="infoCountry"></span></div>
+          <div class="info-item"><label>Experience</label><span id="infoExperience"></span></div>
+          <div class="info-item"><label>Qualification</label><span id="infoQualification"></span></div>
+          <div class="info-item"><label>Batch</label><span id="infoBatch"></span></div>
+          <div class="info-item"><label>Applied On</label><span id="infoAppliedOn"></span></div>
+          <div class="info-item"><label>Last Login</label><span id="infoLastLogin"></span></div>
+        </div>
+        <div style="margin-top:16px;">
+          <label style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.5px;color:var(--muted);font-weight:600;">About / Bio</label>
+          <p id="infoBio" style="margin-top:6px;font-size:0.9rem;color:rgba(255,255,255,0.7);line-height:1.6;"></p>
+        </div>
       </div>
+      <form id="infoEditForm" onsubmit="saveProfileEdits(event)" style="display:none;margin-top:8px;">
+        <div class="info-grid">
+          <div class="info-item">
+            <label for="editPhone">Phone</label>
+            <input type="text" id="editPhone" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.06);color:#fff;font-family:inherit;">
+          </div>
+          <div class="info-item">
+            <label for="editCountry">Country</label>
+            <input type="text" id="editCountry" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.06);color:#fff;font-family:inherit;">
+          </div>
+          <div class="info-item">
+            <label for="editExperience">Experience (Years)</label>
+            <input type="text" id="editExperience" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.06);color:#fff;font-family:inherit;">
+          </div>
+          <div class="info-item">
+            <label for="editQualification">Qualification</label>
+            <input type="text" id="editQualification" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.06);color:#fff;font-family:inherit;">
+          </div>
+        </div>
+        <div style="margin-top:14px;">
+          <label for="editBio" style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.5px;color:var(--muted);font-weight:600;display:block;margin-bottom:6px;">About / Bio</label>
+          <textarea id="editBio" rows="3" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.06);color:#fff;font-family:inherit;resize:vertical;"></textarea>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px;">
+          <button type="submit" id="btnSaveProfile" style="background:#10b981;color:#fff;border:none;padding:9px 18px;border-radius:8px;font-weight:600;font-size:0.85rem;cursor:pointer;">
+            <i class="fas fa-check"></i> Save Changes
+          </button>
+          <button type="button" onclick="toggleProfileEdit(false)" style="background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.8);border:1px solid var(--border);padding:9px 16px;border-radius:8px;font-size:0.85rem;cursor:pointer;">
+            Cancel
+          </button>
+        </div>
+      </form>
     </div>
 
     <!-- Documents -->
-    <div class="section-card">
-      <h3><i class="fas fa-folder-open"></i> Documents</h3>
+    <div class="section-card" id="documentsSection">
+      <h3><i class="fas fa-folder-open"></i> Documents &amp; Requests</h3>
       <div id="docsList"></div>
       <div id="requestedDocs"></div>
+
+      <!-- Direct Portal Document Submission -->
+      <div style="margin-top:18px;padding:16px;background:rgba(255,255,255,0.03);border:1px dashed rgba(96,165,250,0.35);border-radius:12px;">
+        <p style="margin:0 0 10px;font-size:0.88rem;font-weight:700;color:#93c5fd;">
+          <i class="fas fa-cloud-arrow-up"></i> Submit a Supporting Document Directly
+        </p>
+        <form id="submitNewDocForm" onsubmit="submitPortalDoc(event)" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+          <select id="newDocType" onchange="document.getElementById('customDocLabelWrap').style.display = this.value === 'Other' ? 'block' : 'none'" style="flex:1;min-width:190px;padding:9px 12px;border-radius:8px;border:1px solid var(--border);background:#0f172a;color:#fff;font-family:inherit;font-size:0.85rem;">
+            <option value="Passport / National ID">Passport / National ID</option>
+            <option value="Professional License / Registration">Professional License / Registration</option>
+            <option value="Academic Degree / Transcripts">Academic Degree / Transcripts</option>
+            <option value="English Language Certificate (IELTS / OET)">English Language Certificate (IELTS / OET)</option>
+            <option value="Police Clearance Certificate">Police Clearance Certificate</option>
+            <option value="Medical / Vaccination Certificate">Medical / Vaccination Certificate</option>
+            <option value="Employment Reference Letter">Employment Reference Letter</option>
+            <option value="Other">Other (Specify)</option>
+          </select>
+          <div id="customDocLabelWrap" style="display:none;flex:1;min-width:180px;">
+            <input type="text" id="customDocLabel" placeholder="Enter document name..." style="width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.06);color:#fff;font-family:inherit;font-size:0.85rem;">
+          </div>
+          <input type="file" id="newDocFile" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" required style="flex:1;min-width:200px;font-size:0.82rem;color:rgba(255,255,255,0.75);">
+          <button type="submit" id="btnSubmitNewDoc" style="background:#1565c0;color:#fff;border:none;padding:9px 18px;border-radius:8px;font-weight:600;font-size:0.85rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+            <i class="fas fa-paper-plane"></i> Submit Document
+          </button>
+        </form>
+        <p style="margin:8px 0 0;font-size:0.75rem;color:rgba(255,255,255,0.45);">Accepted: PDF, DOC, DOCX, JPG, PNG (max 5MB). Submitted documents appear immediately for admin verification.</p>
+      </div>
     </div>
 
   </div>
@@ -591,18 +671,49 @@ async function loadDashboard() {
 
     document.getElementById('infoBio').textContent          = a.bio || 'No bio provided.';
 
+    // Store latest applicant for edit form
+    window.__currentApplicant = a;
+    document.getElementById('editPhone').value = a.phone || '';
+    document.getElementById('editCountry').value = a.country || '';
+    document.getElementById('editExperience').value = a.experience || '';
+    document.getElementById('editQualification').value = a.qualification || '';
+    document.getElementById('editBio').value = a.bio || '';
+
+    // Action Required Banner for pending/rejected document requests
+    const pendingReqs = (a.requestedDocuments || []).filter(d => !d.uploadedUrl || d.status === 'Rejected');
+    const banner = document.getElementById('actionBanner');
+    if (pendingReqs.length > 0) {
+      document.getElementById('actionBannerTitle').textContent = pendingReqs.length + ' Document Request' + (pendingReqs.length > 1 ? 's' : '') + ' Pending';
+      document.getElementById('actionBannerText').textContent = 'Please upload: ' + pendingReqs.map(d => d.label).join(', ');
+      banner.style.display = 'flex';
+    } else {
+      banner.style.display = 'none';
+    }
+
     // Documents
-        const docsList = document.getElementById('docsList');
+    const docsList = document.getElementById('docsList');
     let docsHtml = '';
     if (a.cvFile) {
       docsHtml = `
-        <div class="doc-item">
+        <div class="doc-item" style="flex-wrap:wrap;">
           <i class="fas fa-file-alt"></i>
           <span class="doc-name">CV / Resume</span>
           <a href="${a.cvFile}" target="_blank" rel="noopener"><i class="fas fa-download"></i> View</a>
+          <label style="background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.35);color:#34d399;padding:5px 12px;border-radius:6px;font-size:0.82rem;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+            <i class="fas fa-rotate"></i> Update CV
+            <input type="file" accept=".pdf,.doc,.docx" style="display:none;" onchange="updateMainCv(this)">
+          </label>
         </div>`;
     } else {
-      docsHtml = '<p class="no-doc">No CV uploaded yet.</p>';
+      docsHtml = `
+        <div class="doc-item" style="flex-wrap:wrap;">
+          <i class="fas fa-file-alt"></i>
+          <span class="doc-name" style="color:var(--muted);">No CV uploaded yet.</span>
+          <label style="background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.35);color:#34d399;padding:5px 12px;border-radius:6px;font-size:0.82rem;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+            <i class="fas fa-upload"></i> Upload CV
+            <input type="file" accept=".pdf,.doc,.docx" style="display:none;" onchange="updateMainCv(this)">
+          </label>
+        </div>`;
     }
     docsHtml += `
       <div style="margin-top:10px;padding:12px;background:rgba(21,101,192,0.12);border:1px solid rgba(66,165,245,0.25);border-radius:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
@@ -669,6 +780,115 @@ async function loadDashboard() {
   } catch (err) {
     console.error(err);
     toast('Failed to load your application. Please try again.', 'error');
+  }
+}
+
+// ── Portal Profile Edit, CV Update & Direct Document Submission ──
+function toggleProfileEdit(forceState) {
+  const readView = document.getElementById('infoReadView');
+  const editForm = document.getElementById('infoEditForm');
+  const btn = document.getElementById('btnToggleEditProfile');
+  const showEdit = typeof forceState === 'boolean' ? forceState : editForm.style.display === 'none';
+  readView.style.display = showEdit ? 'none' : 'block';
+  editForm.style.display = showEdit ? 'block' : 'none';
+  if (btn) btn.innerHTML = showEdit ? '<i class="fas fa-times"></i> Close' : '<i class="fas fa-pen"></i> Edit Details';
+}
+
+async function saveProfileEdits(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnSaveProfile');
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+  try {
+    const res = await fetch(BASE + '/api/applicant/profile', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + getToken(),
+      },
+      body: JSON.stringify({
+        phone: document.getElementById('editPhone').value.trim(),
+        country: document.getElementById('editCountry').value.trim(),
+        experience: document.getElementById('editExperience').value.trim(),
+        qualification: document.getElementById('editQualification').value.trim(),
+        bio: document.getElementById('editBio').value.trim(),
+      }),
+    });
+    const d = await res.json();
+    if (!res.ok) return toast(d.error || 'Could not update profile.', 'error');
+    toast('Profile updated successfully!', 'success');
+    toggleProfileEdit(false);
+    loadDashboard();
+  } catch {
+    toast('Network error while saving profile.', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+}
+
+async function updateMainCv(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) return toast('File is too large. Maximum size is 5MB.', 'error');
+
+  const fd = new FormData();
+  fd.append('file', file);
+  toast('Uploading updated CV...', 'success');
+  try {
+    const res = await fetch(BASE + '/api/applicant/update-cv', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + getToken() },
+      body: fd,
+    });
+    const d = await res.json();
+    if (!res.ok) return toast(d.error || 'CV update failed.', 'error');
+    toast('CV updated successfully!', 'success');
+    setTimeout(loadDashboard, 800);
+  } catch {
+    toast('Error uploading CV. Please try again.', 'error');
+  }
+}
+
+async function submitPortalDoc(e) {
+  e.preventDefault();
+  const typeSel = document.getElementById('newDocType').value;
+  const customVal = document.getElementById('customDocLabel').value.trim();
+  const label = typeSel === 'Other' ? customVal : typeSel;
+  const fileInput = document.getElementById('newDocFile');
+  const file = fileInput.files && fileInput.files[0];
+
+  if (!label) return toast('Please enter a document name.', 'error');
+  if (!file) return toast('Please choose a file to upload.', 'error');
+  if (file.size > 5 * 1024 * 1024) return toast('File is too large. Maximum size is 5MB.', 'error');
+
+  const btn = document.getElementById('btnSubmitNewDoc');
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
+
+  const fd = new FormData();
+  fd.append('label', label);
+  fd.append('file', file);
+
+  try {
+    const res = await fetch(BASE + '/api/applicant/submit-doc', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + getToken() },
+      body: fd,
+    });
+    const d = await res.json();
+    if (!res.ok) return toast(d.error || 'Document submission failed.', 'error');
+    toast('Document submitted for review!', 'success');
+    document.getElementById('submitNewDocForm').reset();
+    document.getElementById('customDocLabelWrap').style.display = 'none';
+    setTimeout(loadDashboard, 800);
+  } catch {
+    toast('Upload error. Please try again.', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = orig;
   }
 }
 

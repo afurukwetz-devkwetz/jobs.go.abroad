@@ -1199,19 +1199,24 @@
     <p>Welcome, <strong id="successName"></strong>!</p>
     <p style="margin-top:8px">Your reference number is:</p>
     <div class="ref-box" id="successRef"></div>
-    <p style="margin-top:8px;font-size:.82rem;color:rgba(255,255,255,.55)">
+    <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('successRef').textContent).then(()=>showToast('Reference number copied!','success'))" style="margin-top:10px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);color:#fff;padding:6px 14px;border-radius:8px;font-size:0.78rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+      <i class="fas fa-copy"></i> Copy Reference Number
+    </button>
+    <p style="margin-top:10px;font-size:.82rem;color:rgba(255,255,255,.65)">
       Batch: <strong id="successBatch"></strong>
     </p>
-    <p style="margin-top:8px;font-size:.8rem;color:rgba(255,255,255,.4)">
-      Save this number to track your application status.
-    </p>
-    <div style="margin-top:14px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:10px;padding:12px 16px;text-align:left;">
-      <p style="color:#fbbf24;font-size:0.8rem;margin:0 0 4px;font-weight:700;"><i class="fas fa-envelope-open-text"></i> Check your email inbox</p>
-      <p style="color:rgba(255,255,255,.55);font-size:0.77rem;margin:0;line-height:1.55;">A welcome &amp; onboarding guide has been sent to your email address. If you don't see it within a few minutes, please check your <strong style="color:#fcd34d;">Spam / Junk</strong> folder — or your <strong style="color:#fcd34d;">iPhone Junk</strong> folder if you use Apple Mail.</p>
+    <div style="margin-top:14px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.35);border-radius:10px;padding:12px 16px;text-align:left;">
+      <p style="color:#34d399;font-size:0.8rem;margin:0 0 4px;font-weight:700;"><i class="fas fa-bookmark"></i> Important: Save your reference number</p>
+      <p style="color:rgba(255,255,255,.7);font-size:0.77rem;margin:0;line-height:1.55;">Please copy or screenshot your reference number above. You can log in immediately to the <a href="/my-application" style="color:#60a5fa;font-weight:600;text-decoration:underline;">Applicant Portal</a> using your email and password to track your application.</p>
     </div>
-    <button class="btn-primary" style="margin-top:24px" onclick="closeSuccess()">
-      <span>Done</span>
-    </button>
+    <div style="display:flex;gap:10px;margin-top:20px;justify-content:center;flex-wrap:wrap;">
+      <a href="/my-application" class="btn-primary" style="text-decoration:none;display:inline-flex;align-items:center;gap:8px;padding:12px 20px;">
+        <i class="fas fa-user-circle"></i> <span>Applicant Portal</span>
+      </a>
+      <button class="btn-primary" style="background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.25);" onclick="closeSuccess()">
+        <span>Done</span>
+      </button>
+    </div>
   </div>
 </div>
 
@@ -1329,33 +1334,6 @@ document.addEventListener('keydown', function(e) {
   if (e.key === 'Escape') closeFeeDetailModal();
 });
 </script>
-
-<!-- OTP Verification Modal -->
-<div id="otpModal" class="modal-overlay" style="display:none;">
-  <div class="modal-content" style="max-width:450px;">
-    <div class="modal-header">
-      <h2>Verify Your Email</h2>
-      <button class="close-modal" id="closeOtpModal">&times;</button>
-    </div>
-    <div class="modal-body" style="text-align:center;">
-      <i class="fas fa-envelope-open-text" style="font-size:3rem;color:#1565c0;margin-bottom:1rem;"></i>
-      <p style="color:#475569;line-height:1.6;margin-bottom:1.5rem;">
-        We've sent a 6-digit verification code to <strong id="otpEmailDisplay"></strong>.<br>
-        Please enter the code below to submit your application.
-      </p>
-      <input type="text" id="otpInput" maxlength="6" placeholder="000000" style="font-size:2rem;text-align:center;letter-spacing:10px;padding:15px;width:100%;border:2px solid #cbd5e1;border-radius:8px;margin-bottom:1rem;" autocomplete="off" />
-      
-      <div style="display:flex;gap:10px;justify-content:center;margin-bottom:1rem;">
-        <button id="btnVerifyOtp" class="btn btn-primary" style="background:#1565c0;color:#fff;width:100%;font-size:1.1rem;padding:12px;">Verify & Submit</button>
-      </div>
-      
-      <p style="color:#64748b;font-size:0.9rem;">
-        Didn't receive the code? <br>
-        <button id="btnResendOtp" style="background:none;border:none;color:#1565c0;font-weight:bold;cursor:pointer;margin-top:5px;" disabled>Resend Code (<span id="otpTimer">60</span>s)</button>
-      </p>
-    </div>
-  </div>
-</div>
 
 <div id="toast-container" class="toast-container"></div>
 

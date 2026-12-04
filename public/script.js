@@ -606,10 +606,9 @@ document.addEventListener('DOMContentLoaded', function () {
         }
       }
 
-      // ── OTP + Fee Alert Flow ──────────────────────────────────────────────
+      // ── Fee Alert + Direct Submission Flow ──────────────────────────────────
       // Store validated form data, show Fee modal first
       let pendingFormData = null;
-      let otpTimerInterval = null;
 
       function buildFormData() {
         const fd = new FormData();
@@ -637,45 +636,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const destOther = (document.getElementById('destOtherText')?.value || '').trim().slice(0, 100);
         if (destOther) fd.append('destOther', destOther);
         return fd;
-      }
-
-      function startOtpTimer() {
-        let seconds = 60;
-        const timerEl = document.getElementById('otpTimer');
-        const resendBtn = document.getElementById('btnResendOtp');
-        if (resendBtn) resendBtn.disabled = true;
-        clearInterval(otpTimerInterval);
-        otpTimerInterval = setInterval(() => {
-          seconds--;
-          if (timerEl) timerEl.textContent = seconds;
-          if (seconds <= 0) {
-            clearInterval(otpTimerInterval);
-            if (resendBtn) { resendBtn.disabled = false; resendBtn.innerHTML = 'Resend Code'; }
-          }
-        }, 1000);
-      }
-
-      async function sendOtp() {
-        const base = (typeof API_BASE_URL !== 'undefined' ? API_BASE_URL : '');
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 20000); // 20 seconds
-        
-        try {
-          const otpRes = await fetch(base + '/api/verify/send-otp', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: email.toLowerCase().trim() }),
-            signal: controller.signal
-          });
-          clearTimeout(timeoutId);
-          const otpData = await otpRes.json();
-          if (!otpRes.ok) { showToast(otpData.error || 'Failed to send OTP.', 'error'); return false; }
-          return true;
-        } catch (err) {
-          clearTimeout(timeoutId);
-          showToast(err.name === 'AbortError' ? 'Request timed out. Please check your internet connection.' : 'Failed to send OTP. Please try again.', 'error');
-          return false;
-        }
       }
 
       // Step 1: Show Fee Modal
