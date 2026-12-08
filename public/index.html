@@ -1231,28 +1231,30 @@
    title="Chat with us on WhatsApp">
   <i class="fab fa-whatsapp"></i>
 </a>
+<script src="https://cdn.jsdelivr.net/npm/intl-tel-input@23.0.10/build/js/intlTelInput.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<script src="config.js?v=6"></script>
 <script>
   // Dynamically update WhatsApp button with admin-configured number
   (async () => {
     try {
-      const res = await fetch('/api/settings');
+      const base = (typeof API_BASE_URL !== 'undefined' ? API_BASE_URL : '');
+      const res = await fetch(base + '/api/settings', { cache: 'no-store' });
       if (!res.ok) return;
       const cfg = await res.json();
-      if (cfg.whatsappNumber) {
+      const rawWa = cfg.whatsappNumber || cfg.whatsapp || '';
+      const cleanWa = String(rawWa).replace(/\D/g, '');
+      if (cleanWa) {
         const btn = document.getElementById('wa-float-btn');
         if (btn) {
           const msg = encodeURIComponent('Hi, I need help with my Global Job Connect application');
-          btn.href = `https://wa.me/${cfg.whatsappNumber}?text=${msg}`;
+          btn.href = `https://wa.me/${cleanWa}?text=${msg}`;
         }
       }
     } catch (e) { /* silently keep the fallback link */ }
   })();
 </script>
-
-<script src="https://cdn.jsdelivr.net/npm/intl-tel-input@23.0.10/build/js/intlTelInput.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
-<script src="config.js?v=6"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="script.js?v=18"></script>
 <!-- Fee Alert Modal -->
