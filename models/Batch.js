@@ -14,34 +14,73 @@ const BatchSchema = new mongoose.Schema({
   createdAt:   { type: Date, default: Date.now }
 });
 
-// Prefix map for each profession
+// Prefix map for each profession (unique 3-letter codes)
 BatchSchema.statics.PREFIX = {
-  nurse:        'NRS',
-  caregiver:    'CGV',
-  construction: 'CON',
-  truck:        'TRK',
-  gardener:     'GRD'
+  nurse:                    'NRS',
+  caregiver:                'CGV',
+  construction:             'CON',
+  truck:                    'TRK',
+  gardener:                 'GRD',
+  factory_worker:           'FAC',
+  storekeeper:              'STK',
+  massage_therapist:        'MSG',
+  occupational_therapist:   'OCT',
+  social_worker:            'SOC',
+  electrician:              'ELC',
+  plumber:                  'PLM',
+  welder:                   'WLD',
+  carpenter:                'CRP',
+  pharmacist:               'PHM',
+  physiotherapist:          'PHY',
+  chef:                     'CHF',
+  hotel_manager:            'HTM',
+  teacher:                  'TCH',
+  early_childhood_educator: 'ECE',
+  farm_worker:              'FRM',
+  agronomist:               'AGR',
+  agricultural_engineer:    'AGE',
+  housekeeper:              'HSK',
+  operator:                 'OPR',
 };
 
 /**
- * Find the active (non-full) batch for a profession,
- * or create a new one if none exists.
+ * Find the active (non-full, non-closed) batch for a profession,
+ * or create a new one with a collision-safe batchCode.
  */
 BatchSchema.statics.getOrCreate = async function(profession) {
-  const prefix = this.PREFIX[profession.toLowerCase()] || 'GEN';
+  const prof = String(profession || 'general').trim().toLowerCase();
+  const prefix = this.PREFIX[prof] || 'GEN';
 
-  // Find open batch
-  let batch = await this.findOne({ profession, isFull: false });
+  // Find open batch for this profession
+  let batch = await this.findOne({ profession: prof, isFull: false, isClosed: { $ne: true } });
+  if (batch) return batch;
 
-  if (!batch) {
-    // Count existing batches for this profession to get next number
-    const count = await this.countDocuments({ profession });
-    const batchNumber = count + 1;
-    const batchCode   = `${prefix}-B${String(batchNumber).padStart(3, '0')}`;
-    batch = await this.create({ profession, batchCode, batchNumber });
+  // Find highest existing batchNumber for this prefix (not just this profession) to avoid GEN-B001 collisions
+  const latestWithPrefix = await this.findOne({ batchCode: new RegExp(`^${prefix}-B\\d+$`) })
+    .sort({ batchNumber: -1 })
+    .select('batchNumber')
+    .lean();
+
+  let nextNum = (latestWithPrefix?.batchNumber || 0) + 1;
+
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const batchCode = `${prefix}-B${String(nextNum).padStart(3, '0')}`;
+    try {
+      batch = await this.create({ profession: prof, batchCode, batchNumber: nextNum });
+      return batch;
+    } catch (err) {
+      if (err && err.code === 11000) {
+        // Another profession or concurrent request used this batchCode — check if an open batch appeared or bump number
+        const existingOpen = await this.findOne({ profession: prof, isFull: false, isClosed: { $ne: true } });
+        if (existingOpen) return existingOpen;
+        nextNum += 1;
+        continue;
+      }
+      throw err;
+    }
   }
 
-  return batch;
+  throw new Error(`Could not allocate unique batchCode for profession "${prof}"`);
 };
 
 /**
