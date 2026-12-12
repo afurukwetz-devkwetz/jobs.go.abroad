@@ -462,6 +462,31 @@
       </div>
     </div>
 
+    <!-- Security & Password -->
+    <div class="section-card" id="securitySection">
+      <h3><i class="fas fa-shield-halved"></i> Account Security &amp; Password</h3>
+      <p style="font-size:0.83rem;color:var(--muted);margin:-4px 0 14px;">Update your portal password anytime (minimum 8 characters).</p>
+      <form id="changePasswordForm" onsubmit="changePortalPassword(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end;">
+        <div class="info-item">
+          <label for="curPortalPw">Current Password</label>
+          <input type="password" id="curPortalPw" required autocomplete="current-password" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.06);color:#fff;font-family:inherit;">
+        </div>
+        <div class="info-item">
+          <label for="newPortalPw">New Password</label>
+          <input type="password" id="newPortalPw" required minlength="8" autocomplete="new-password" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.06);color:#fff;font-family:inherit;">
+        </div>
+        <div class="info-item">
+          <label for="confirmPortalPw">Confirm New Password</label>
+          <input type="password" id="confirmPortalPw" required minlength="8" autocomplete="new-password" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.06);color:#fff;font-family:inherit;">
+        </div>
+        <div>
+          <button type="submit" id="btnChangePortalPw" style="width:100%;background:#1565c0;color:#fff;border:none;padding:10px 16px;border-radius:8px;font-weight:600;font-size:0.85rem;cursor:pointer;">
+            <i class="fas fa-key"></i> Update Password
+          </button>
+        </div>
+      </form>
+    </div>
+
   </div>
 </div>
 
@@ -553,6 +578,7 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
 
 // ── Page toggling ──────────────────────────────────────────────
 function showLogin() {
+  if (portalMsgInterval) { clearInterval(portalMsgInterval); portalMsgInterval = null; }
   document.getElementById('loginPage').style.display = 'flex';
   document.getElementById('dashboardPage').style.display = 'none';
 }
@@ -742,6 +768,7 @@ async function loadDashboard() {
     docsList.innerHTML = docsHtml;
 
     loadPortalMessages();
+    startPortalMessagePolling();
 
     // Requested Documents
     const reqDocs = document.getElementById('requestedDocs');
@@ -864,6 +891,54 @@ async function loadPortalMessages() {
     }).join('');
   } catch (err) {
     console.error('Portal messages error:', err);
+  }
+}
+
+let portalMsgInterval = null;
+function startPortalMessagePolling() {
+  if (portalMsgInterval) clearInterval(portalMsgInterval);
+  portalMsgInterval = setInterval(() => {
+    if (getToken() && !document.hidden) loadPortalMessages();
+  }, 30000);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && getToken() && document.getElementById('dashboardPage')?.style.display === 'block') {
+    loadPortalMessages();
+  }
+});
+
+async function changePortalPassword(e) {
+  e.preventDefault();
+  const currentPassword = document.getElementById('curPortalPw').value;
+  const newPassword = document.getElementById('newPortalPw').value;
+  const confirmPassword = document.getElementById('confirmPortalPw').value;
+
+  if (newPassword.length < 8) return toast('New password must be at least 8 characters.', 'error');
+  if (newPassword !== confirmPassword) return toast('New passwords do not match.', 'error');
+
+  const btn = document.getElementById('btnChangePortalPw');
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating...';
+
+  try {
+    const res = await fetch(BASE + '/api/applicant/password', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + getToken(),
+      },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    const d = await res.json();
+    if (!res.ok) return toast(d.error || 'Could not update password.', 'error');
+    toast('Password updated successfully!', 'success');
+    document.getElementById('changePasswordForm').reset();
+  } catch {
+    toast('Network error while updating password.', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = orig;
   }
 }
 

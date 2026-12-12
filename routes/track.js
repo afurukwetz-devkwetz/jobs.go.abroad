@@ -256,7 +256,7 @@ router.get('/applicants', requireAdmin, async (req, res) => {
 // POST /api/track/send-bulk-email — admin sends bulk email
 router.post('/send-bulk-email', requireAdmin, async (req, res) => {
   try {
-    const { refNumbers, subject, body, templateId } = req.body;
+    const { refNumbers, subject, body, templateId, requestDocLabel } = req.body;
     if (!refNumbers || !Array.isArray(refNumbers) || refNumbers.length === 0) {
       return res.status(400).json({ error: 'No applicants selected.' });
     }
@@ -293,6 +293,8 @@ router.post('/send-bulk-email', requireAdmin, async (req, res) => {
       .replace(/\[Batch Code\]/g, applicant.batchCode || 'Not Assigned')
       .replace(/\[Profession\]/g, applicant.profession || '');
 
+    const docLabel = String(requestDocLabel || '').trim().slice(0, 100);
+
     for (const applicant of applicants) {
       const finalSubject = fillPlaceholders(tplSubject, applicant);
       const finalBody = fillPlaceholders(tplBody, applicant);
@@ -306,10 +308,23 @@ router.post('/send-bulk-email', requireAdmin, async (req, res) => {
         sentBy: req.admin?.email || 'Admin'
       });
 
+      if (docLabel) {
+        await Applicant.updateOne(
+          { _id: applicant._id },
+          { $push: { requestedDocuments: { label: docLabel } } }
+        );
+      }
+
       sentCount++;
     }
 
-    res.json({ success: true, sentCount, message: `Delivered to ${sentCount} applicant portal(s).` });
+    res.json({
+      success: true,
+      sentCount,
+      message: docLabel
+        ? `Delivered to ${sentCount} applicant portal(s) with upload slot for "${docLabel}".`
+        : `Delivered to ${sentCount} applicant portal(s).`
+    });
   } catch (err) {
     console.error('❌ [Bulk Email] Error:', err);
     res.status(500).json({ error: 'Server error.', details: err.message });

@@ -386,6 +386,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (t) {
       document.getElementById('bulkSubject').value = t.subject;
       document.getElementById('bulkBody').value = t.body;
+      const isDocTpl = /document|passport|ielts|license|certificate|clearance/i.test((t.name || '') + ' ' + (t.category || ''));
+      const chk = document.getElementById('chkBulkAttachDocRequest');
+      const wrap = document.getElementById('bulkDocLabelWrap');
+      const lblInput = document.getElementById('bulkDocLabelInput');
+      if (chk && wrap && lblInput) {
+        chk.checked = isDocTpl;
+        wrap.style.display = isDocTpl ? 'block' : 'none';
+        if (isDocTpl && !lblInput.value) lblInput.value = t.name.replace(/request/i, '').trim() || 'Requested Document';
+      }
     }
   };
 
@@ -394,9 +403,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const subject = document.getElementById('bulkSubject').value.trim();
     const body = document.getElementById('bulkBody').value.trim();
     const templateId = document.getElementById('bulkTemplateSelect').value;
+    const attachDoc = document.getElementById('chkBulkAttachDocRequest')?.checked;
+    const requestDocLabel = attachDoc ? (document.getElementById('bulkDocLabelInput')?.value || '').trim() : '';
 
     if (selected.length === 0) return alert('No applicants selected');
     if (!subject || !body) return alert('Subject and body are required');
+    if (attachDoc && !requestDocLabel) return alert('Please enter the document name for the upload request.');
 
     const btn = document.getElementById('btnSendBulk');
     btn.disabled = true;
@@ -405,14 +417,18 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch(API_BASE_URL + '/api/track/send-bulk-email', {
         method: 'POST', headers: getAuthHeaders(),
-        body: JSON.stringify({ refNumbers: selected, subject, body, templateId: templateId || null })
+        body: JSON.stringify({ refNumbers: selected, subject, body, templateId: templateId || null, requestDocLabel })
       });
       const data = await res.json();
       if (res.ok) {
-        alert(`Successfully delivered notice to ${data.sentCount} applicant portal(s).`);
+        alert(data.message || `Successfully delivered notice to ${data.sentCount} applicant portal(s).`);
+        if (document.getElementById('chkBulkAttachDocRequest')) document.getElementById('chkBulkAttachDocRequest').checked = false;
+        if (document.getElementById('bulkDocLabelWrap')) document.getElementById('bulkDocLabelWrap').style.display = 'none';
+        if (document.getElementById('bulkDocLabelInput')) document.getElementById('bulkDocLabelInput').value = '';
         closeBulkEmailModal();
         document.getElementById('selectAllCheckbox').checked = false;
         toggleSelectAll();
+        fetchApplicants();
       } else {
         alert(data.error || 'Failed to send portal notices');
       }

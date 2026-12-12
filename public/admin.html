@@ -800,6 +800,16 @@
         <textarea id="bulkBody" placeholder="Type your message here... You can use placeholders like [Applicant Name] and [Ref Number]"></textarea>
       </div>
 
+      <div style="margin:12px 0;padding:10px 12px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.28);border-radius:8px;">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.83rem;color:#fcd34d;margin:0;">
+          <input type="checkbox" id="chkBulkAttachDocRequest" onchange="document.getElementById('bulkDocLabelWrap').style.display = this.checked ? 'block' : 'none'">
+          <span><i class="fas fa-file-upload"></i> Also create a Document Upload Request on each client portal</span>
+        </label>
+        <div id="bulkDocLabelWrap" style="display:none;margin-top:8px;">
+          <input type="text" id="bulkDocLabelInput" placeholder="Document name (e.g. Passport Copy, Police Clearance)" style="width:100%;padding:8px 10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);border-radius:6px;color:#fff;font-size:0.85rem;">
+        </div>
+      </div>
+
       <div class="tpl-editor-actions">
         <button class="btn btn-secondary" onclick="closeBulkEmailModal()">Cancel</button>
         <button class="btn btn-primary" onclick="sendBulkEmail()" id="btnSendBulk"><i class="fas fa-paper-plane"></i> Send to All</button>

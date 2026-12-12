@@ -208,6 +208,35 @@ router.post('/submit-doc', requireApplicantAuth, async (req, res) => {
   }
 });
 
+// PUT /api/applicant/password — applicant changes their own portal password
+router.put('/password', requireApplicantAuth, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Current password and new password are required.' });
+    }
+    if (String(newPassword).length < 8) {
+      return res.status(400).json({ error: 'New password must be at least 8 characters long.' });
+    }
+
+    const applicant = await Applicant.findById(req.applicantId);
+    if (!applicant) return res.status(404).json({ error: 'Applicant not found.' });
+
+    const match = await bcrypt.compare(String(currentPassword), applicant.password);
+    if (!match) {
+      return res.status(401).json({ error: 'Current password is incorrect.' });
+    }
+
+    const hashed = await bcrypt.hash(String(newPassword), 10);
+    await Applicant.updateOne({ _id: applicant._id }, { $set: { password: hashed } });
+
+    res.json({ success: true, message: 'Password updated successfully.' });
+  } catch (err) {
+    console.error('❌ [Applicant Password Update]:', err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
 // GET /api/applicant/messages — fetch all template/custom notices posted to this applicant's portal
 router.get('/messages', requireApplicantAuth, async (req, res) => {
   try {
