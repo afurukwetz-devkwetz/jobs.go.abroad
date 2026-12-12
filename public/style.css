@@ -162,26 +162,61 @@ label:not(.radio-lbl){
 }
 .eye-btn:hover{color:#42a5f5;background:rgba(255,255,255,.08)}
 
-/* Phone input override */
-.tel-wrap input{padding-left:52px !important}
+/* Phone input override (intl-tel-input v23) */
 .iti{width:100%;display:block}
-.iti__country-list{
+.iti__country-container{z-index:5 !important}
+.iti__selected-country{
+  background:rgba(255,255,255,.08) !important;
+  border-right:1px solid rgba(255,255,255,.18) !important;
+  border-radius:10px 0 0 10px !important;
+  padding:0 10px 0 12px !important;
+  transition:background .2s ease;
+}
+.iti__selected-country:hover,.iti__selected-country:focus{
+  background:rgba(66,165,245,.2) !important;
+}
+.iti__selected-dial-code{
+  color:#ffffff !important;
+  font-weight:600 !important;
+  font-size:.9rem !important;
+  margin-left:6px !important;
+}
+.iti__arrow{
+  border-top:5px solid #93c5fd !important;
+  margin-left:6px !important;
+}
+.iti__arrow--up{
+  border-top:none !important;
+  border-bottom:5px solid #93c5fd !important;
+}
+.iti__dropdown-content{
   background:#0d2d6b !important;
-  border:1px solid rgba(255,255,255,.2) !important;
+  border:1px solid rgba(96,165,250,.4) !important;
+  border-radius:10px !important;
+  box-shadow:0 14px 36px rgba(0,0,0,.55) !important;
   color:#fff !important;
   z-index:99999 !important;
-  box-shadow:0 12px 40px rgba(0,0,0,.5) !important;
-  max-height:200px !important;
+}
+.iti__country-list{
+  background:#0d2d6b !important;
+  color:#fff !important;
+  z-index:99999 !important;
+  max-height:240px !important;
 }
 .iti--container{z-index:99999 !important}
 .iti__search-input{
-  background:rgba(255,255,255,.1) !important;color:#fff !important;
-  border:1px solid rgba(255,255,255,.2) !important;
-  padding:7px !important;margin:5px !important;
-  width:calc(100% - 10px) !important;border-radius:6px !important;
+  background:rgba(255,255,255,.12) !important;
+  color:#fff !important;
+  border:1px solid rgba(255,255,255,.25) !important;
+  padding:8px 10px !important;
+  margin:6px !important;
+  width:calc(100% - 12px) !important;
+  border-radius:8px !important;
 }
+.iti__search-input::placeholder{color:rgba(255,255,255,.6) !important}
 .iti__country:hover,.iti__country.iti__highlight{background:#1565c0 !important}
-.iti__country-name,.iti__dial-code,.iti__selected-dial-code{color:#fff !important}
+.iti__country-name{color:#f8fafc !important}
+.iti__dial-code{color:#93c5fd !important}
 .iti__flag-container{z-index:5 !important}
 
 /* Flatpickr override */

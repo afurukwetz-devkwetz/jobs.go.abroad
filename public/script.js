@@ -440,6 +440,8 @@ document.addEventListener('DOMContentLoaded', function () {
   if (phoneEl) {
     iti = window.intlTelInput(phoneEl, {
       initialCountry: 'auto',
+      separateDialCode: true,
+      countrySearch: true,
       dropdownContainer: document.body,
       geoIpLookup: cb => {
         fetch('https://api.country.is')
