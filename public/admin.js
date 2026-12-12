@@ -929,6 +929,16 @@ document.addEventListener('DOMContentLoaded', () => {
       if (tpl) {
         document.getElementById('emailSubjectInput').value = applyPlaceholders(tpl.subject);
         document.getElementById('emailBodyInput').value    = applyPlaceholders(tpl.body);
+        // Auto-suggest document upload slot when selecting a document-request template
+        const isDocTpl = /document|passport|ielts|license|certificate|clearance/i.test((tpl.name || '') + ' ' + (tpl.category || ''));
+        const chk = document.getElementById('chkAttachDocRequest');
+        const wrap = document.getElementById('emailDocLabelWrap');
+        const lblInput = document.getElementById('emailDocLabelInput');
+        if (chk && wrap && lblInput) {
+          chk.checked = isDocTpl;
+          wrap.style.display = isDocTpl ? 'block' : 'none';
+          if (isDocTpl && !lblInput.value) lblInput.value = tpl.name.replace(/request/i, '').trim() || 'Requested Document';
+        }
       } else {
         document.getElementById('emailSubjectInput').value = '';
         document.getElementById('emailBodyInput').value    = '';
@@ -950,6 +960,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const selectedId  = templateSelect?.value;
     const selectedTpl = allTemplates.find(t => t._id === selectedId);
     const templateName = selectedTpl ? selectedTpl.name : 'Custom Email';
+    const attachDoc = document.getElementById('chkAttachDocRequest')?.checked;
+    const requestDocLabel = attachDoc ? (document.getElementById('emailDocLabelInput')?.value || '').trim() : '';
+    if (attachDoc && !requestDocLabel) return alert('Please enter the document name for the upload request.');
 
     const btn = document.getElementById('btnSendEmail');
     btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending…';
@@ -958,14 +971,17 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch(API_BASE_URL + '/api/track/send-email', {
         method: 'POST', headers: getAuthHeaders(),
-        body: JSON.stringify({ refNumber: currentApplicant.refNumber, subject, body, templateName })
+        body: JSON.stringify({ refNumber: currentApplicant.refNumber, subject, body, templateName, requestDocLabel })
       });
       const data = await res.json();
       if (data.success) {
-        if (msgEl) { msgEl.style.display = 'inline'; msgEl.style.color = '#34d399'; msgEl.textContent = '✅ Delivered to applicant portal!'; setTimeout(() => msgEl.style.display = 'none', 3000); }
+        if (msgEl) { msgEl.style.display = 'inline'; msgEl.style.color = '#34d399'; msgEl.textContent = '✅ ' + (data.message || 'Delivered to applicant portal!'); setTimeout(() => msgEl.style.display = 'none', 3500); }
         if (templateSelect) templateSelect.value = '';
         document.getElementById('emailSubjectInput').value = '';
         document.getElementById('emailBodyInput').value    = '';
+        if (document.getElementById('chkAttachDocRequest')) document.getElementById('chkAttachDocRequest').checked = false;
+        if (document.getElementById('emailDocLabelWrap')) document.getElementById('emailDocLabelWrap').style.display = 'none';
+        if (document.getElementById('emailDocLabelInput')) document.getElementById('emailDocLabelInput').value = '';
         updateEmailPreview();
         loadEmailHistory(currentApplicant._id);
       } else {
@@ -1470,7 +1486,58 @@ document.addEventListener('DOMContentLoaded', () => {
       if (waEl && savedWa) waEl.value = savedWa;
       renderSpotsGrid(cfg.professionSpots || {});
     } catch { /* silent */ }
+
+    // Check Cloudinary storage health
+    try {
+      const hRes = await fetch(API_BASE_URL + '/api/health', { cache: 'no-store' });
+      const banner = document.getElementById('cloudinaryHealthBanner');
+      if (hRes.ok && banner) {
+        const h = await hRes.json();
+        const ok = !!h?.env?.cloudinary;
+        banner.style.display = 'block';
+        if (ok) {
+          banner.style.background = 'rgba(16,185,129,0.12)';
+          banner.style.border = '1px solid rgba(16,185,129,0.35)';
+          banner.style.color = '#34d399';
+          banner.innerHTML = '<i class="fas fa-cloud-check"></i> <strong>Persistent Cloud Storage Active:</strong> Cloudinary is configured. CVs and uploaded documents are stored permanently.';
+        } else {
+          banner.style.background = 'rgba(245,158,11,0.12)';
+          banner.style.border = '1px solid rgba(245,158,11,0.4)';
+          banner.style.color = '#fcd34d';
+          banner.innerHTML = '<i class="fas fa-triangle-exclamation"></i> <strong>Warning — Ephemeral Local Storage:</strong> Cloudinary env vars (<code>CLOUDINARY_CLOUD_NAME</code>, <code>CLOUDINARY_API_KEY</code>, <code>CLOUDINARY_API_SECRET</code>) are not set. Uploaded files will be lost on Render restarts.';
+        }
+      }
+    } catch { /* silent */ }
   }
+
+  window.resetApplicantPassword = async function () {
+    if (!currentApplicant) return;
+    if (!confirm(`Reset portal password for ${currentApplicant.firstName} ${currentApplicant.lastName} (${currentApplicant.refNumber})?`)) return;
+
+    const btn = document.getElementById('btnResetApplicantPw');
+    const out = document.getElementById('resetPwResult');
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Resetting...'; }
+    try {
+      const res = await fetch(API_BASE_URL + '/api/admin/reset-applicant-password', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ applicantId: currentApplicant._id }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (out) {
+          out.style.display = 'inline';
+          out.innerHTML = `Temp Password: <strong style="color:#fff;background:rgba(16,185,129,0.2);padding:2px 8px;border-radius:6px;user-select:all;">${data.tempPassword}</strong> (share via WhatsApp/Support)`;
+        }
+      } else {
+        alert(data.error || 'Failed to reset password.');
+      }
+    } catch (err) {
+      alert('Network error: ' + err.message);
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-key"></i> Reset Applicant Password'; }
+    }
+  };
 
   window.saveSettings = async function () {
     const waEl = document.getElementById('settingWaNumber');

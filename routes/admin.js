@@ -1,7 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
 const Setting = require('../models/Setting');
+const Applicant = require('../models/Applicant');
 const { loginLimiter } = require('../middleware/rateLimiter');
 
 // Middleware: verify admin JWT
@@ -77,6 +79,36 @@ router.put('/settings', requireAdmin, async (req, res) => {
   } catch (err) {
     console.error('[Admin Settings]', err);
     res.status(500).json({ error: 'Failed to update settings' });
+  }
+});
+
+// POST /api/admin/reset-applicant-password — admin resets an applicant's portal password
+router.post('/reset-applicant-password', requireAdmin, async (req, res) => {
+  try {
+    const { applicantId, newPassword } = req.body || {};
+    if (!applicantId) return res.status(400).json({ error: 'applicantId is required.' });
+
+    const tempPassword = (newPassword && String(newPassword).trim().length >= 6)
+      ? String(newPassword).trim()
+      : 'GJC-' + Math.random().toString(36).slice(-6).toUpperCase();
+
+    const hashed = await bcrypt.hash(tempPassword, 10);
+    const updated = await Applicant.findByIdAndUpdate(
+      applicantId,
+      { $set: { password: hashed } },
+      { returnDocument: 'after' }
+    ).select('firstName lastName email refNumber');
+
+    if (!updated) return res.status(404).json({ error: 'Applicant not found.' });
+
+    res.json({
+      success: true,
+      tempPassword,
+      message: `Password reset for ${updated.firstName} ${updated.lastName} (${updated.refNumber}).`
+    });
+  } catch (err) {
+    console.error('[Admin Reset Password]', err);
+    res.status(500).json({ error: 'Failed to reset password.' });
   }
 });
 

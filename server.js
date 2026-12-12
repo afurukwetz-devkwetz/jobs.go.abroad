@@ -54,7 +54,8 @@ app.get('/api/health', (req, res) => {
       has_jwt: !!process.env.JWT_SECRET,
       has_admin_email: !!process.env.ADMIN_EMAIL,
       port: process.env.PORT || 3000,
-      email: getEmailHealth()
+      email: getEmailHealth(),
+      cloudinary: !!(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET)
     }
   });
 });

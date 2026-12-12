@@ -98,7 +98,30 @@ router.put('/update', requireAdmin, async (req, res) => {
     );
     if (!applicant) return res.status(404).json({ error: 'Applicant not found.' });
 
-    // Send status notification email (non-blocking)
+    // Post status update directly to applicant's website portal (EmailLog)
+    if (status) {
+      const statusMsgMap = {
+        Approved: `Congratulations ${applicant.firstName}! Your application (${applicant.refNumber}) has been APPROVED. Check your Application Progress and Documents section for next steps.`,
+        Rejected: `Hello ${applicant.firstName}, after careful review, your application (${applicant.refNumber}) was not successful at this time.`,
+        Pending:  `Hello ${applicant.firstName}, your application (${applicant.refNumber}) status has been set to Pending.`,
+        Review:   `Hello ${applicant.firstName}, your application (${applicant.refNumber}) is currently Under Review by our team.`,
+      };
+      const portalBody = (statusMsgMap[status] || `Your application (${applicant.refNumber}) status is now ${status}.`)
+        + (adminNote ? `\n\nNote from our team: ${adminNote}` : '');
+      try {
+        await EmailLog.create({
+          applicantId: applicant._id,
+          templateName: 'Status Update',
+          subject: `Application Update: ${status}`,
+          body: portalBody,
+          sentBy: req.admin?.email || 'Admin',
+        });
+      } catch (e) {
+        console.error('❌ [Portal Status Notice]:', e.message);
+      }
+    }
+
+    // Send status notification email / WhatsApp (non-blocking)
     if (status && applicant.email) {
       setImmediate(async () => {
         try {
@@ -167,6 +190,20 @@ router.put('/update-stage', requireAdmin, async (req, res) => {
     );
 
     if (!applicant) return res.status(404).json({ error: 'Applicant not found.' });
+
+    // Post stage update directly to applicant's website portal (EmailLog)
+    const stageName = STAGES[stageIndex]?.label || `Stage ${Number(stageIndex) + 1}`;
+    try {
+      await EmailLog.create({
+        applicantId: applicant._id,
+        templateName: 'Stage Update',
+        subject: `${stageName}: ${newStatus}`,
+        body: `Hello ${applicant.firstName},\n\nYour application (${applicant.refNumber}) stage "${stageName}" has been updated to "${newStatus}".`,
+        sentBy: req.admin?.email || 'Admin',
+      });
+    } catch (e) {
+      console.error('❌ [Portal Stage Notice]:', e.message);
+    }
 
     // Send email notification for stage update
     if (applicant.email) {
@@ -314,7 +351,7 @@ router.get('/batches', requireAdmin, async (req, res) => {
 // POST /api/track/send-email — admin posts a template/custom notice directly to applicant's website portal
 router.post('/send-email', requireAdmin, async (req, res) => {
   try {
-    const { refNumber, subject, body, templateName } = req.body;
+    const { refNumber, subject, body, templateName, requestDocLabel } = req.body;
     if (!refNumber || !subject || !body)
       return res.status(400).json({ error: 'refNumber, subject, and body are required.' });
 
@@ -340,7 +377,21 @@ router.post('/send-email', requireAdmin, async (req, res) => {
       sentBy: req.admin?.email || 'Admin'
     });
 
-    res.json({ success: true, message: `Delivered directly to ${applicant.firstName}'s portal.` });
+    // Optionally also create a matching document upload slot on the applicant's portal
+    const docLabel = String(requestDocLabel || '').trim().slice(0, 100);
+    if (docLabel) {
+      await Applicant.updateOne(
+        { _id: applicant._id },
+        { $push: { requestedDocuments: { label: docLabel } } }
+      );
+    }
+
+    res.json({
+      success: true,
+      message: docLabel
+        ? `Delivered to ${applicant.firstName}'s portal with upload slot for "${docLabel}".`
+        : `Delivered directly to ${applicant.firstName}'s portal.`
+    });
   } catch (err) {
     console.error('❌ [Send Portal Notice]:', err);
     res.status(500).json({ error: 'Failed to deliver message to portal.', details: err.message });
