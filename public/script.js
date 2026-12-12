@@ -651,16 +651,28 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('feeModal').style.display = 'none';
       };
 
-      // Step 2: On Accept -> submit application directly (no OTP required)
+      // Step 2: On Accept -> submit application directly with visible loading state
       document.getElementById('btnAcceptFee').onclick = async () => {
-        document.getElementById('feeModal').style.display = 'none';
+        const acceptBtn = document.getElementById('btnAcceptFee');
+        const cancelBtn = document.getElementById('btnCancelFee');
         const btn = document.getElementById('submitBtn');
-        if (btn) { btn.disabled = true; btn.querySelector('span').innerHTML = '<i class="fas fa-circle-notch fa-spin"></i>&nbsp;&nbsp;Submitting Application…'; }
+        const origAcceptHtml = acceptBtn ? acceptBtn.innerHTML : '';
+
+        if (acceptBtn) {
+          acceptBtn.disabled = true;
+          acceptBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin" style="margin-right:6px;"></i>Submitting Application…';
+        }
+        if (cancelBtn) cancelBtn.disabled = true;
+        if (btn) {
+          btn.disabled = true;
+          const sp = btn.querySelector('span');
+          if (sp) sp.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i>&nbsp;&nbsp;Submitting Application…';
+        }
 
         try {
           const base = (typeof API_BASE_URL !== 'undefined' ? API_BASE_URL : '');
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 30000);
+          const timeoutId = setTimeout(() => controller.abort(), 60000);
 
           const res = await fetch(base + '/api/register', {
             method: 'POST',
@@ -668,7 +680,12 @@ document.addEventListener('DOMContentLoaded', function () {
             signal: controller.signal
           });
           clearTimeout(timeoutId);
-          const data = await res.json();
+
+          const rawText = await res.text();
+          let data = {};
+          try { data = JSON.parse(rawText); } catch { data = { error: rawText || 'Unexpected server response.' }; }
+
+          document.getElementById('feeModal').style.display = 'none';
 
           if (!res.ok) {
             showToast(data.error || 'Registration failed.', 'error');
@@ -689,9 +706,16 @@ document.addEventListener('DOMContentLoaded', function () {
             });
           }
         } catch (err) {
-          showToast(err.name === 'AbortError' ? 'The server took too long to respond. Please check your connection.' : (err.message || 'An error occurred. Please try again.'), 'error');
+          document.getElementById('feeModal').style.display = 'none';
+          showToast(err.name === 'AbortError' ? 'The server took too long to respond. Please check your connection and try again.' : (err.message || 'An error occurred. Please try again.'), 'error');
         } finally {
-          if (btn) { btn.disabled = false; btn.querySelector('span').innerHTML = '<i class="fas fa-paper-plane"></i>&nbsp;&nbsp;Submit Application'; }
+          if (acceptBtn) { acceptBtn.disabled = false; acceptBtn.innerHTML = origAcceptHtml; }
+          if (cancelBtn) cancelBtn.disabled = false;
+          if (btn) {
+            btn.disabled = false;
+            const sp = btn.querySelector('span');
+            if (sp) sp.innerHTML = '<i class="fas fa-paper-plane"></i>&nbsp;&nbsp;Submit Application';
+          }
         }
       };
     }); // end form submit
