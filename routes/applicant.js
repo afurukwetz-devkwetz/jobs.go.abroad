@@ -4,6 +4,7 @@ const bcrypt    = require('bcryptjs');
 const jwt       = require('jsonwebtoken');
 const multer    = require('multer');
 const Applicant = require('../models/Applicant');
+const EmailLog  = require('../models/EmailLog');
 const { authLimiter } = require('../middleware/rateLimiter');
 
 /**
@@ -203,6 +204,34 @@ router.post('/submit-doc', requireApplicantAuth, async (req, res) => {
     });
   } catch (err) {
     console.error('❌ [Submit Doc]:', err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
+// GET /api/applicant/messages — fetch all template/custom notices posted to this applicant's portal
+router.get('/messages', requireApplicantAuth, async (req, res) => {
+  try {
+    const messages = await EmailLog.find({ applicantId: req.applicantId })
+      .sort({ createdAt: -1 })
+      .lean();
+    const unreadCount = messages.filter(m => !m.openedAt).length;
+    res.json({ success: true, messages, unreadCount });
+  } catch (err) {
+    console.error('❌ [Applicant Messages]:', err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
+// POST /api/applicant/messages/:id/read — mark a portal message as read
+router.post('/messages/:id/read', requireApplicantAuth, async (req, res) => {
+  try {
+    await EmailLog.updateOne(
+      { _id: req.params.id, applicantId: req.applicantId, openedAt: null },
+      { $set: { openedAt: new Date() } }
+    );
+    res.json({ success: true });
+  } catch (err) {
+    console.error('❌ [Mark Message Read]:', err);
     res.status(500).json({ error: 'Server error.' });
   }
 });

@@ -402,7 +402,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       const data = await res.json();
       if (res.ok) {
-        alert(`Successfully sent email to ${data.sentCount} applicants.`);
+        alert(`Successfully delivered notice to ${data.sentCount} applicant portal(s).`);
         closeBulkEmailModal();
         document.getElementById('selectAllCheckbox').checked = false;
         toggleSelectAll();
@@ -962,7 +962,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       const data = await res.json();
       if (data.success) {
-        if (msgEl) { msgEl.style.display = 'inline'; msgEl.style.color = '#34d399'; msgEl.textContent = '✅ Email sent!'; setTimeout(() => msgEl.style.display = 'none', 3000); }
+        if (msgEl) { msgEl.style.display = 'inline'; msgEl.style.color = '#34d399'; msgEl.textContent = '✅ Delivered to applicant portal!'; setTimeout(() => msgEl.style.display = 'none', 3000); }
         if (templateSelect) templateSelect.value = '';
         document.getElementById('emailSubjectInput').value = '';
         document.getElementById('emailBodyInput').value    = '';

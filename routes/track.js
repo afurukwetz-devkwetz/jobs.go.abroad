@@ -246,56 +246,48 @@ router.post('/send-bulk-email', requireAdmin, async (req, res) => {
     if (!applicants.length) return res.status(404).json({ error: 'Applicants not found.' });
 
     let sentCount = 0;
-    
-    // Process sequentially or in parallel batches
-    for (const applicant of applicants) {
-      if (!applicant.email) continue;
-      
-      let finalSubject = subject;
-      let finalBody = body;
-      
-      if (templateId) {
-        const Template = require('../models/Template');
-        const tpl = await Template.findById(templateId);
-        if (tpl) {
-          finalSubject = tpl.subject;
-          finalBody = tpl.body;
-        }
-      }
 
-      // Replace placeholders
-      finalSubject = finalSubject.replace(/\[Applicant Name\]/g, applicant.firstName || '');
-      finalBody = finalBody.replace(/\[Applicant Name\]/g, applicant.firstName || '');
-      finalBody = finalBody.replace(/\[Ref Number\]/g, applicant.refNumber || '');
-      finalBody = finalBody.replace(/\[Batch Code\]/g, applicant.batchCode || 'Not Assigned');
-
-      // Create log
-      const log = await EmailLog.create({
-        applicantId: applicant._id,
-        templateName: templateId ? 'Bulk: ' + templateId : 'Bulk Email',
-        subject: finalSubject,
-        bodyPreview: finalBody.substring(0, 300) + '...',
-        sentBy: req.admin.email || 'admin'
-      });
-
-      // Inject tracking pixel
-      const trackingPixel = `<img src="${process.env.FRONTEND_URL || 'https://globaljobconnect.online'}/api/track/pixel/${log._id}.gif" width="1" height="1" alt="" style="display:none;" />`;
-      const htmlBody = finalBody + trackingPixel;
-
-      try {
-        await sendCustomEmail({
-          to: applicant.email,
-          subject: finalSubject,
-          body: htmlBody,
-          firstName: applicant.firstName
-        });
-        sentCount++;
-      } catch (e) {
-        console.error(`Failed to send bulk email to ${applicant.email}`, e);
+    let tplSubject = subject;
+    let tplBody = body;
+    let tplName = 'Bulk Portal Notice';
+    if (templateId) {
+      const Template = require('../models/Template');
+      const tpl = await Template.findById(templateId);
+      if (tpl) {
+        tplSubject = tplSubject || tpl.subject;
+        tplBody = tplBody || tpl.body;
+        tplName = tpl.name || tplName;
       }
     }
 
-    res.json({ success: true, sentCount });
+    if (!tplSubject || !tplBody) {
+      return res.status(400).json({ error: 'Subject and message body are required.' });
+    }
+
+    const fillPlaceholders = (text, applicant) => String(text || '')
+      .replace(/\[Applicant Name\]/g, applicant.firstName || '')
+      .replace(/\[Application ID\]/g, applicant.refNumber || '')
+      .replace(/\[Ref Number\]/g, applicant.refNumber || '')
+      .replace(/\[Batch Code\]/g, applicant.batchCode || 'Not Assigned')
+      .replace(/\[Profession\]/g, applicant.profession || '');
+
+    for (const applicant of applicants) {
+      const finalSubject = fillPlaceholders(tplSubject, applicant);
+      const finalBody = fillPlaceholders(tplBody, applicant);
+
+      // Deliver directly to applicant's website portal via EmailLog
+      await EmailLog.create({
+        applicantId: applicant._id,
+        templateName: tplName,
+        subject: finalSubject,
+        body: finalBody,
+        sentBy: req.admin?.email || 'Admin'
+      });
+
+      sentCount++;
+    }
+
+    res.json({ success: true, sentCount, message: `Delivered to ${sentCount} applicant portal(s).` });
   } catch (err) {
     console.error('❌ [Bulk Email] Error:', err);
     res.status(500).json({ error: 'Server error.', details: err.message });
@@ -319,7 +311,7 @@ router.get('/batches', requireAdmin, async (req, res) => {
 });
 
 
-// POST /api/track/send-email — admin sends custom email to applicant
+// POST /api/track/send-email — admin posts a template/custom notice directly to applicant's website portal
 router.post('/send-email', requireAdmin, async (req, res) => {
   try {
     const { refNumber, subject, body, templateName } = req.body;
@@ -329,32 +321,29 @@ router.post('/send-email', requireAdmin, async (req, res) => {
     const applicant = await Applicant.findOne({ refNumber: refNumber.trim().toUpperCase() });
     if (!applicant) return res.status(404).json({ error: 'Applicant not found.' });
 
-    // 1. Create the Email Log first to get its ID for the tracking pixel
-    const emailLog = await EmailLog.create({
+    const fillPlaceholders = (text) => String(text || '')
+      .replace(/\[Applicant Name\]/g, applicant.firstName || '')
+      .replace(/\[Application ID\]/g, applicant.refNumber || '')
+      .replace(/\[Ref Number\]/g, applicant.refNumber || '')
+      .replace(/\[Batch Code\]/g, applicant.batchCode || 'Not Assigned')
+      .replace(/\[Profession\]/g, applicant.profession || '');
+
+    const finalSubject = fillPlaceholders(subject);
+    const finalBody    = fillPlaceholders(body);
+
+    // Save directly to EmailLog so it appears immediately on the applicant's portal
+    await EmailLog.create({
       applicantId: applicant._id,
-      templateName: templateName || 'Custom Email',
-      subject,
-      body,
-      sentBy: req.user ? req.user.email : 'Admin'
-    });
-
-    // 2. Inject tracking pixel into the email body
-    const siteUrl = process.env.SITE || 'https://globaljobconnect.online';
-    const trackingPixel = `<img src="${siteUrl}/api/track/pixel/${emailLog._id}.gif" width="1" height="1" style="display:none;" />`;
-    const finalBody = body + trackingPixel;
-
-    // 3. Send the email
-    await sendCustomEmail({
-      to: applicant.email,
-      subject,
+      templateName: templateName || 'Portal Notice',
+      subject: finalSubject,
       body: finalBody,
-      firstName: applicant.firstName,
+      sentBy: req.admin?.email || 'Admin'
     });
 
-    res.json({ success: true, message: `Email sent to ${applicant.email}` });
+    res.json({ success: true, message: `Delivered directly to ${applicant.firstName}'s portal.` });
   } catch (err) {
-    console.error('❌ [Send Email]:', err);
-    res.status(500).json({ error: 'Failed to send email.', details: err.message });
+    console.error('❌ [Send Portal Notice]:', err);
+    res.status(500).json({ error: 'Failed to deliver message to portal.', details: err.message });
   }
 });
 

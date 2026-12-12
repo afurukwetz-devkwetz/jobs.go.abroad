@@ -352,6 +352,22 @@
       </div>
     </div>
 
+    <!-- Messages & Official Notices (Templates / Admin Updates delivered directly to portal) -->
+    <div class="section-card" id="messagesSection">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+        <h3 style="margin:0;display:flex;align-items:center;gap:8px;">
+          <i class="fas fa-inbox"></i> Messages &amp; Official Notices
+          <span id="portalUnreadBadge" style="display:none;background:#ef4444;color:#fff;font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:999px;">0 New</span>
+        </h3>
+        <button type="button" onclick="loadPortalMessages()" style="background:rgba(255,255,255,0.06);border:1px solid var(--border);color:rgba(255,255,255,0.8);padding:5px 12px;border-radius:8px;font-size:0.78rem;cursor:pointer;">
+          <i class="fas fa-rotate"></i> Refresh
+        </button>
+      </div>
+      <div id="portalMessagesList">
+        <p style="color:var(--muted);font-size:0.86rem;">Loading your messages…</p>
+      </div>
+    </div>
+
     <!-- Personal Info (with direct portal edit) -->
     <div class="section-card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
@@ -725,6 +741,8 @@ async function loadDashboard() {
       </div>`;
     docsList.innerHTML = docsHtml;
 
+    loadPortalMessages();
+
     // Requested Documents
     const reqDocs = document.getElementById('requestedDocs');
     if (a.requestedDocuments && a.requestedDocuments.length > 0) {
@@ -781,6 +799,82 @@ async function loadDashboard() {
     console.error(err);
     toast('Failed to load your application. Please try again.', 'error');
   }
+}
+
+// ── Portal Messages & Official Notices (replaces email templates) ──
+function escapePortalHtml(str) {
+  return String(str || '')
+    .replace(/<img[^>]*>/gi, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/\n/g, '<br>');
+}
+
+async function loadPortalMessages() {
+  const listEl = document.getElementById('portalMessagesList');
+  const badgeEl = document.getElementById('portalUnreadBadge');
+  if (!listEl) return;
+  try {
+    const res = await fetch(BASE + '/api/applicant/messages', {
+      headers: { 'Authorization': 'Bearer ' + getToken() },
+      cache: 'no-store'
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const msgs = data.messages || [];
+    const unread = data.unreadCount || 0;
+
+    if (badgeEl) {
+      if (unread > 0) {
+        badgeEl.textContent = unread + ' New';
+        badgeEl.style.display = 'inline-block';
+      } else {
+        badgeEl.style.display = 'none';
+      }
+    }
+
+    if (msgs.length === 0) {
+      listEl.innerHTML = '<p style="color:var(--muted);font-size:0.86rem;margin:0;">No official notices yet. Any updates, interview invites, or requests from our team will appear right here.</p>';
+      return;
+    }
+
+    listEl.innerHTML = msgs.map(m => {
+      const isUnread = !m.openedAt;
+      const dateStr = m.createdAt ? new Date(m.createdAt).toLocaleString() : '';
+      return `
+        <div style="padding:14px 16px;border-radius:10px;margin-bottom:10px;background:${isUnread ? 'rgba(59,130,246,0.1)' : 'rgba(255,255,255,0.03)'};border:1px solid ${isUnread ? 'rgba(96,165,250,0.45)' : 'var(--border)'};">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+            <div>
+              ${isUnread ? '<span style="background:#3b82f6;color:#fff;font-size:0.68rem;font-weight:700;padding:2px 7px;border-radius:6px;margin-right:6px;">NEW</span>' : ''}
+              <strong style="color:#fff;font-size:0.92rem;">${escapePortalHtml(m.subject)}</strong>
+              ${m.templateName ? `<span style="margin-left:8px;font-size:0.72rem;color:#93c5fd;background:rgba(59,130,246,0.15);padding:2px 8px;border-radius:10px;">${escapePortalHtml(m.templateName)}</span>` : ''}
+            </div>
+            <span style="font-size:0.74rem;color:var(--muted);">${dateStr}</span>
+          </div>
+          <div style="font-size:0.85rem;color:rgba(255,255,255,0.82);line-height:1.6;">${escapePortalHtml(m.body)}</div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            ${isUnread ? `<button type="button" onclick="markPortalMessageRead('${m._id}')" style="background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.4);color:#34d399;padding:5px 12px;border-radius:6px;font-size:0.76rem;font-weight:600;cursor:pointer;"><i class="fas fa-check"></i> Mark as Read</button>` : '<span style="font-size:0.74rem;color:#34d399;"><i class="fas fa-check-double"></i> Read</span>'}
+            <button type="button" onclick="document.getElementById('documentsSection').scrollIntoView({behavior:'smooth'})" style="background:rgba(255,255,255,0.06);border:1px solid var(--border);color:#93c5fd;padding:5px 12px;border-radius:6px;font-size:0.76rem;cursor:pointer;"><i class="fas fa-upload"></i> Upload Documents</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    console.error('Portal messages error:', err);
+  }
+}
+
+async function markPortalMessageRead(id) {
+  try {
+    await fetch(BASE + '/api/applicant/messages/' + id + '/read', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + getToken() }
+    });
+    loadPortalMessages();
+  } catch { /* silent */ }
 }
 
 // ── Portal Profile Edit, CV Update & Direct Document Submission ──
