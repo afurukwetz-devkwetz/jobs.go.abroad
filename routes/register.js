@@ -7,7 +7,7 @@ const bcrypt     = require('bcryptjs');
 const crypto     = require('crypto');
 const Applicant  = require('../models/Applicant');
 const Batch      = require('../models/Batch');
-const { sendRefNumberEmail, sendWelcomeOnboardingEmail } = require('../middleware/emailService');
+const EmailLog   = require('../models/EmailLog');
 
 // ── STORAGE STRATEGY ─────────────────────────────────────────────────────────
 const CLOUDINARY_CONFIGURED =
@@ -162,19 +162,18 @@ router.post('/', (req, res, next) => {
 
     await applicant.save();
 
-    // ── SEND EMAILS (non-blocking — runs after response) ─────────────────────
+    // ── POST WELCOME NOTICE DIRECTLY TO CLIENT PORTAL ──────────────────────
     setImmediate(async () => {
       try {
-        await sendRefNumberEmail({ firstName, email, refNumber, batchCode: batch.batchCode });
-        console.log('✅ [Email] Reference number email sent to:', email);
+        await EmailLog.create({
+          applicantId: applicant._id,
+          templateName: 'Welcome & Onboarding Guide',
+          subject: `Welcome to Global Job Connect! Reference: ${refNumber}`,
+          body: `Hi ${firstName},\n\nYour application has been received and logged in our system.\n\nReference Number: ${refNumber}\nBatch Code: ${batch.batchCode}\n\nYou can track your progress, upload requested documents, and read official notices right here on your Applicant Portal.`,
+          sentBy: 'System',
+        });
       } catch (e) {
-        console.error('❌ [Email] Reference number email failed:', e.message);
-      }
-      try {
-        await sendWelcomeOnboardingEmail({ firstName, email, refNumber, batchCode: batch.batchCode });
-        console.log('✅ [Email] Welcome onboarding email sent to:', email);
-      } catch (e) {
-        console.error('❌ [Email] Welcome onboarding email failed:', e.message);
+        console.error('❌ [Portal Welcome Notice] failed:', e.message);
       }
     });
 
@@ -182,7 +181,7 @@ router.post('/', (req, res, next) => {
       success:   true,
       refNumber,
       batchCode: batch.batchCode,
-      message:   'Registration successful! Check your email for your reference number.',
+      message:   'Registration successful! Save your reference number and log in to your Applicant Portal.',
     });
 
   } catch (err) {

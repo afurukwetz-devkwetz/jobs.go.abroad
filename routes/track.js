@@ -4,7 +4,6 @@ const crypto    = require('crypto');
 const Applicant = require('../models/Applicant');
 const Batch     = require('../models/Batch');
 const { requireAdmin } = require('../middleware/auth');
-const { sendStatusEmail, sendCustomEmail, sendDocumentRequestEmail, sendStageUpdateEmail } = require('../middleware/emailService');
 const { sendWhatsAppMessage } = require('../middleware/whatsappService');
 const EmailLog  = require('../models/EmailLog');
 
@@ -121,34 +120,19 @@ router.put('/update', requireAdmin, async (req, res) => {
       }
     }
 
-    // Send status notification email / WhatsApp (non-blocking)
-    if (status && applicant.email) {
+    // Send WhatsApp notification if phone available (non-blocking)
+    if (status && applicant.phone) {
       setImmediate(async () => {
+        const msgMap = {
+          Approved: `✅ Hi ${applicant.firstName}, your Global Job Connect application (${applicant.refNumber}) has been *APPROVED*! Log in to your Applicant Portal for next steps. 🎉`,
+          Rejected: `❌ Hi ${applicant.firstName}, we regret to inform you that your application (${applicant.refNumber}) was not successful. Log in to your Applicant Portal for details.`,
+          Pending:  `⏳ Hi ${applicant.firstName}, your application (${applicant.refNumber}) is back in review. Check your Applicant Portal for updates.`,
+          Review:   `🔍 Hi ${applicant.firstName}, your application (${applicant.refNumber}) is currently *Under Review* by our team. Check your Applicant Portal for updates.`,
+        };
         try {
-          await sendStatusEmail({
-            firstName: applicant.firstName,
-            email:     applicant.email,
-            refNumber: applicant.refNumber,
-            newStatus: status,
-            adminNote: adminNote || '',
-          });
-          console.log(`✅ [Email] Status email (${status}) sent to:`, applicant.email);
+          await sendWhatsAppMessage({ to: applicant.phone, message: msgMap[status] || msgMap.Pending });
         } catch (e) {
-          console.error('❌ [Email] Status email failed:', e.message);
-        }
-        // Send WhatsApp notification if phone available
-        if (applicant.phone) {
-          const msgMap = {
-            Approved: `✅ Hi ${applicant.firstName}, your Global Job Connect application (${applicant.refNumber}) has been *APPROVED*! Our team will contact you shortly with next steps. 🎉`,
-            Rejected: `❌ Hi ${applicant.firstName}, we regret to inform you that your application (${applicant.refNumber}) was not successful. We encourage you to reapply in the future.`,
-            Pending:  `⏳ Hi ${applicant.firstName}, your application (${applicant.refNumber}) is back in review. We'll update you soon.`,
-            Review:   `🔍 Hi ${applicant.firstName}, your application (${applicant.refNumber}) is currently *Under Review* by our team. We'll be in touch shortly.`,
-          };
-          try {
-            await sendWhatsAppMessage({ to: applicant.phone, message: msgMap[status] || msgMap.Pending });
-          } catch (e) {
-            console.error('❌ [WhatsApp] Failed:', e.message);
-          }
+          console.error('❌ [WhatsApp] Failed:', e.message);
         }
       });
     }
@@ -203,24 +187,6 @@ router.put('/update-stage', requireAdmin, async (req, res) => {
       });
     } catch (e) {
       console.error('❌ [Portal Stage Notice]:', e.message);
-    }
-
-    // Send email notification for stage update
-    if (applicant.email) {
-      setImmediate(async () => {
-        try {
-          const stageName = STAGES[stageIndex]?.label || `Stage ${stageIndex + 1}`;
-          await sendStageUpdateEmail({
-            firstName: applicant.firstName,
-            email: applicant.email,
-            refNumber: applicant.refNumber,
-            stageName,
-            newStatus
-          });
-        } catch (e) {
-          console.error('❌ [Stage Update Email]:', e.message);
-        }
-      });
     }
 
     res.json({ success: true, stageStatuses: applicant.stageStatuses });

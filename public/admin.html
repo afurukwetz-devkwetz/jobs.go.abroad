@@ -321,7 +321,7 @@
         <div class="table-responsive">
           <div id="bulkActionsBar" style="display:none;background:rgba(96,165,250,0.1);border:1px solid rgba(96,165,250,0.3);padding:10px 16px;border-radius:8px;margin-bottom:12px;align-items:center;justify-content:space-between;">
             <span style="color:#60a5fa;font-size:0.9rem;font-weight:600;"><span id="bulkCount">0</span> applicants selected</span>
-            <button class="btn btn-primary btn-sm" onclick="openBulkEmailModal()"><i class="fas fa-envelope"></i> Send Bulk Email</button>
+            <button class="btn btn-primary btn-sm" onclick="openBulkEmailModal()"><i class="fas fa-paper-plane"></i> Send to Client Portals</button>
           </div>
           <table id="applicantsTable">
             <thead>
@@ -491,7 +491,7 @@
         <button class="modal-tab modal-tab--active" onclick="switchTab('info')">Profile</button>
         <button class="modal-tab" onclick="switchTab('quals')">Qualifications</button>
         <button class="modal-tab" onclick="switchTab('decision')">Decision</button>
-        <button class="modal-tab" onclick="switchTab('email')"><i class="fas fa-envelope" style="margin-right:4px;"></i>Email</button>
+        <button class="modal-tab" onclick="switchTab('email')"><i class="fas fa-inbox" style="margin-right:4px;"></i>Portal Notices</button>
         <button class="modal-tab" onclick="switchTab('docRequest')">Doc Request <span id="docPendingBadge" style="display:none;background:#ef4444;color:#fff;font-size:0.65rem;font-weight:700;padding:1px 6px;border-radius:10px;margin-left:4px;"></span></button>
       </div>
 
@@ -566,7 +566,7 @@
             <button id="btnPending" class="btn btn-secondary"><i class="fas fa-hourglass"></i> Set Pending</button>
             <button id="btnReview"  class="btn btn-warning" style="background:#fbbf24;color:#000;"><i class="fas fa-search"></i> Under Review</button>
           </div>
-          <p class="decision-note"><i class="fas fa-envelope"></i> Applicant receives an automatic email on every update.</p>
+          <p class="decision-note"><i class="fas fa-bell"></i> Applicant receives an instant portal notice on every update.</p>
         </div>
       </div>
 
@@ -583,7 +583,7 @@
           <div class="tpl-field" style="margin-bottom:12px;">
             <label>Template</label>
             <select id="emailTemplateSelect">
-              <option value="">-- Custom Email (No Template) --</option>
+              <option value="">-- Custom Portal Notice (No Template) --</option>
               <option value="loading" disabled>Loading templates…</option>
             </select>
           </div>
@@ -605,7 +605,7 @@
             </div>
           </div>
           <div style="display:flex;gap:10px;margin-top:12px;align-items:center;flex-wrap:wrap;">
-            <button id="btnSendEmail" class="btn btn-primary" style="background:#1565c0;"><i class="fas fa-paper-plane"></i> Send Email</button>
+            <button id="btnSendEmail" class="btn btn-primary" style="background:#1565c0;"><i class="fas fa-paper-plane"></i> Send to Client Portal</button>
             <button class="btn btn-secondary" onclick="switchEmailSubtab('preview', document.querySelector('.email-subtab:nth-child(2)'))"><i class="fas fa-eye"></i> Preview</button>
             <span id="emailSendMsg" style="font-size:0.85rem;display:none;"></span>
           </div>
@@ -627,7 +627,7 @@
         <!-- History Sub-panel -->
         <div id="emailHistoryPanel" class="email-subpanel">
           <div id="emailHistoryList">
-            <div class="email-log-empty"><i class="fas fa-inbox"></i><p>Loading email history…</p></div>
+            <div class="email-log-empty"><i class="fas fa-inbox"></i><p>Loading portal message history…</p></div>
           </div>
         </div>
       </div>
@@ -636,7 +636,7 @@
       <div id="tabDocRequest" class="modal-tab-content" style="display:none">
         <div class="modal-section">
           <h3>Request a Document</h3>
-          <p style="color:rgba(255,255,255,.5);font-size:0.88rem;margin-bottom:16px;">Select a document to request from this applicant. They will receive an email with a link to upload it.</p>
+          <p style="color:rgba(255,255,255,.5);font-size:0.88rem;margin-bottom:16px;">Select a document to request from this applicant. They will receive a NEW unread notice and upload slot directly on their portal.</p>
           <div class="form-group" style="margin-bottom:12px;">
             <label style="font-size:0.82rem;color:rgba(255,255,255,.5);display:block;margin-bottom:5px;">Document Type</label>
             <select id="docLabelSelect" style="width:100%;padding:10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);border-radius:8px;color:#fff;">
@@ -780,13 +780,13 @@
   <div id="bulkEmailModal" class="modal">
     <div class="modal-content" style="max-width:550px">
       <button class="close-btn" onclick="closeBulkEmailModal()"><i class="fas fa-times"></i></button>
-      <h2 style="margin-bottom:6px;"><i class="fas fa-envelope" style="color:#60a5fa"></i> Send Bulk Email</h2>
+      <h2 style="margin-bottom:6px;"><i class="fas fa-envelope" style="color:#60a5fa"></i> Send to Client Portals</h2>
       <p style="color:rgba(255,255,255,.5);font-size:0.85rem;margin-bottom:20px;">Sending to <strong id="bulkModalCount" style="color:#fff">0</strong> selected applicants. (Max 50)</p>
       
       <div class="tpl-field">
         <label>Use Template (Optional)</label>
         <select id="bulkTemplateSelect" onchange="applyBulkTemplate()">
-          <option value="">-- Custom Email --</option>
+          <option value="">-- Custom Portal Notice --</option>
         </select>
       </div>
 

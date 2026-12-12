@@ -3,7 +3,7 @@ const router    = express.Router();
 const jwt       = require('jsonwebtoken');
 const SupportTicket = require('../models/SupportTicket');
 const Applicant     = require('../models/Applicant');
-const { sendSupportReplyEmail, sendSupportClosedEmail } = require('../middleware/emailService');
+const EmailLog      = require('../models/EmailLog');
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -165,13 +165,16 @@ router.post('/tickets/:id/reply', async (req, res) => {
     ticket.lastMessageAt      = new Date();
     await ticket.save();
 
-    // Email notification to applicant
-    const applicant = await Applicant.findById(ticket.applicantId).select('firstName');
-    sendSupportReplyEmail({
-      firstName:    applicant?.firstName || ticket.applicantName.split(' ')[0],
-      email:        ticket.applicantEmail,
-      adminMessage: text.trim()
-    });
+    // Post portal notice so applicant sees reply in Messages & Official Notices too
+    if (ticket.applicantId) {
+      await EmailLog.create({
+        applicantId: ticket.applicantId,
+        templateName: 'Support Reply',
+        subject: 'New Reply from Support Team',
+        body: text.trim(),
+        sentBy: 'Support',
+      }).catch(() => {});
+    }
 
     res.json({ success: true });
   } catch (err) {
@@ -193,12 +196,16 @@ router.put('/tickets/:id/close', async (req, res) => {
     ticket.closedAt = new Date();
     await ticket.save();
 
-    // Email notification to applicant
-    const applicant = await Applicant.findById(ticket.applicantId).select('firstName');
-    sendSupportClosedEmail({
-      firstName: applicant?.firstName || ticket.applicantName.split(' ')[0],
-      email:     ticket.applicantEmail
-    });
+    // Post portal notice for resolved support ticket
+    if (ticket.applicantId) {
+      await EmailLog.create({
+        applicantId: ticket.applicantId,
+        templateName: 'Support Resolved',
+        subject: 'Your Support Ticket Has Been Resolved',
+        body: 'Your support ticket has been marked as resolved by our team. You can open a new support conversation anytime from your portal.',
+        sentBy: 'Support',
+      }).catch(() => {});
+    }
 
     res.json({ success: true });
   } catch (err) {

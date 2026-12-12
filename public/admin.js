@@ -363,7 +363,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('bulkModalCount').textContent = selected.length;
     
     const sel = document.getElementById('bulkTemplateSelect');
-    sel.innerHTML = '<option value="">-- Custom Email --</option>';
+    sel.innerHTML = '<option value="">-- Custom Portal Notice --</option>';
     if (window.emailTemplates) {
       window.emailTemplates.forEach(t => {
         sel.innerHTML += `<option value="${t._id}">${t.name}</option>`;
@@ -414,7 +414,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('selectAllCheckbox').checked = false;
         toggleSelectAll();
       } else {
-        alert(data.error || 'Failed to send bulk email');
+        alert(data.error || 'Failed to send portal notices');
       }
     } catch (e) {
       alert('Error sending bulk email');
@@ -818,7 +818,7 @@ document.addEventListener('DOMContentLoaded', () => {
         container.appendChild(div);
       });
     } catch (err) {
-      container.innerHTML = '<div class="email-log-empty"><i class="fas fa-exclamation-triangle"></i><p>Failed to load email history.</p></div>';
+      container.innerHTML = '<div class="email-log-empty"><i class="fas fa-exclamation-triangle"></i><p>Failed to load portal message history.</p></div>';
     }
   }
 
@@ -922,7 +922,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function populateEmailDropdown() {
     const select = document.getElementById('emailTemplateSelect');
     if (!select) return;
-    select.innerHTML = '<option value="">-- Custom Email (No Template) --</option>';
+    select.innerHTML = '<option value="">-- Custom Portal Notice (No Template) --</option>';
     const categories = [...new Set(allTemplates.map(t => t.category))];
     categories.forEach(cat => {
       const group = document.createElement('optgroup');
@@ -974,7 +974,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const selectedId  = templateSelect?.value;
     const selectedTpl = allTemplates.find(t => t._id === selectedId);
-    const templateName = selectedTpl ? selectedTpl.name : 'Custom Email';
+    const templateName = selectedTpl ? selectedTpl.name : 'Custom Portal Notice';
     const attachDoc = document.getElementById('chkAttachDocRequest')?.checked;
     const requestDocLabel = attachDoc ? (document.getElementById('emailDocLabelInput')?.value || '').trim() : '';
     if (attachDoc && !requestDocLabel) return alert('Please enter the document name for the upload request.');
@@ -1005,7 +1005,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch {
       if (msgEl) { msgEl.style.display = 'inline'; msgEl.style.color = '#fb7185'; msgEl.textContent = '❌ Network error'; setTimeout(() => msgEl.style.display = 'none', 4000); }
     } finally {
-      btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane"></i> Send Email';
+      btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane"></i> Send to Client Portal';
     }
   });
 
