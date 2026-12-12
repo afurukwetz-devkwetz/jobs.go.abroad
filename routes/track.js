@@ -257,11 +257,30 @@ router.put('/update-batch', requireAdmin, async (req, res) => {
   }
 });
 
-// GET /api/track/applicants — list all applicants (admin dashboard)
+// GET /api/track/applicants — list all applicants (admin dashboard) with read/unread portal message counts
 router.get('/applicants', requireAdmin, async (req, res) => {
   try {
-    const applicants = await Applicant.find().sort({ createdAt: -1 });
-    res.json(applicants);
+    const [applicants, msgStats] = await Promise.all([
+      Applicant.find().sort({ createdAt: -1 }).lean(),
+      EmailLog.aggregate([
+        {
+          $group: {
+            _id: '$applicantId',
+            total: { $sum: 1 },
+            read: { $sum: { $cond: [{ $ne: ['$openedAt', null] }, 1, 0] } },
+            unread: { $sum: { $cond: [{ $eq: ['$openedAt', null] }, 1, 0] } },
+          }
+        }
+      ])
+    ]);
+
+    const statsMap = new Map(msgStats.map(s => [String(s._id), { total: s.total, read: s.read, unread: s.unread }]));
+    const enriched = applicants.map(a => ({
+      ...a,
+      messageStats: statsMap.get(String(a._id)) || { total: 0, read: 0, unread: 0 },
+    }));
+
+    res.json(enriched);
   } catch (err) {
     console.error('❌ [Track List Applicants] Error:', err);
     res.status(500).json({ error: 'Server error.', details: err.message });
@@ -425,22 +444,16 @@ router.post('/request-document', requireAdmin, async (req, res) => {
       { $push: { requestedDocuments: { label: docLabel } } }
     );
 
-    // Send email — applicant uploads via /my-application dashboard
-    const uploadUrl = `${process.env.FRONTEND_URL || 'https://globaljobconnect.online'}/my-application`;
-    setImmediate(async () => {
-      try {
-        await sendDocumentRequestEmail({
-          firstName: applicant.firstName,
-          email: applicant.email,
-          docLabel,
-          uploadUrl,
-        });
-      } catch (e) {
-        console.error('❌ [DocRequest Email]:', e.message);
-      }
+    // Also post as a NEW unread message on the applicant's portal so they notice it immediately
+    await EmailLog.create({
+      applicantId: applicant._id,
+      templateName: 'Document Request',
+      subject: `New Document Request: ${docLabel}`,
+      body: `Hello ${applicant.firstName},\n\nOur team has requested the following document for your application (${applicant.refNumber}): "${docLabel}".\n\nPlease upload it directly in the Documents & Requests section on your portal.`,
+      sentBy: req.admin?.email || 'Admin',
     });
 
-    res.json({ success: true, message: `Document request for "${docLabel}" sent to ${applicant.email}` });
+    res.json({ success: true, message: `Document request for "${docLabel}" posted as a new message on ${applicant.firstName}'s portal.` });
   } catch (err) {
     console.error('❌ [Request Document]:', err);
     res.status(500).json({ error: 'Server error.', details: err.message });

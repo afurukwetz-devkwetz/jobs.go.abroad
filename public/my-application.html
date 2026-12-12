@@ -857,7 +857,7 @@ async function loadPortalMessages() {
           <div style="font-size:0.85rem;color:rgba(255,255,255,0.82);line-height:1.6;">${escapePortalHtml(m.body)}</div>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
             ${isUnread ? `<button type="button" onclick="markPortalMessageRead('${m._id}')" style="background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.4);color:#34d399;padding:5px 12px;border-radius:6px;font-size:0.76rem;font-weight:600;cursor:pointer;"><i class="fas fa-check"></i> Mark as Read</button>` : '<span style="font-size:0.74rem;color:#34d399;"><i class="fas fa-check-double"></i> Read</span>'}
-            <button type="button" onclick="document.getElementById('documentsSection').scrollIntoView({behavior:'smooth'})" style="background:rgba(255,255,255,0.06);border:1px solid var(--border);color:#93c5fd;padding:5px 12px;border-radius:6px;font-size:0.76rem;cursor:pointer;"><i class="fas fa-upload"></i> Upload Documents</button>
+            <button type="button" onclick="${isUnread ? `markPortalMessageRead('${m._id}');` : ''}document.getElementById('documentsSection').scrollIntoView({behavior:'smooth'})" style="background:rgba(255,255,255,0.06);border:1px solid var(--border);color:#93c5fd;padding:5px 12px;border-radius:6px;font-size:0.76rem;cursor:pointer;"><i class="fas fa-upload"></i> Upload Documents</button>
           </div>
         </div>
       `;

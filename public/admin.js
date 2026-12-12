@@ -283,10 +283,17 @@ document.addEventListener('DOMContentLoaded', () => {
       const verifiedIcon = app.isVerified
         ? '<i class="fas fa-check-circle" style="color:#34d399" title="Verified"></i>'
         : '<i class="fas fa-times-circle" style="color:#fb7185" title="Unverified"></i>';
+      const ms = app.messageStats || { total: 0, read: 0, unread: 0 };
+      const msgBadges = ms.total > 0
+        ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">
+            ${ms.unread > 0 ? `<span style="background:rgba(251,191,36,0.16);color:#fbbf24;border:1px solid rgba(251,191,36,0.35);font-size:0.68rem;font-weight:700;padding:1px 6px;border-radius:10px;" title="Unread portal notices">${ms.unread} Unread</span>` : ''}
+            ${ms.read > 0 ? `<span style="background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.3);font-size:0.68rem;font-weight:700;padding:1px 6px;border-radius:10px;" title="Read portal notices">${ms.read} Read</span>` : ''}
+          </div>`
+        : '';
       tr.innerHTML = `
         <td><input type="checkbox" class="applicant-cb" value="${app.refNumber}" onchange="updateBulkActions()"></td>
         <td><strong>${app.refNumber || 'N/A'}</strong></td>
-        <td>${app.firstName} ${app.lastName}</td>
+        <td>${app.firstName} ${app.lastName}${msgBadges}</td>
         <td><a href="mailto:${app.email}" style="color:#60a5fa;text-decoration:none;">${app.email}</a></td>
         <td>${app.phone || 'N/A'}</td>
         <td>${app.profession}</td>
@@ -779,14 +786,22 @@ document.addEventListener('DOMContentLoaded', () => {
       const res  = await fetch(`${API_BASE_URL}/api/track/email-logs/${applicantId}`, { headers: getAuthHeaders() });
       const data = await res.json();
       if (!data.success || !data.logs.length) {
-        container.innerHTML = '<div class="email-log-empty"><i class="fas fa-inbox"></i><p>No emails have been sent to this applicant yet.</p></div>';
+        container.innerHTML = '<div class="email-log-empty"><i class="fas fa-inbox"></i><p>No portal notices have been sent to this applicant yet.</p></div>';
         return;
       }
-      container.innerHTML = '';
+      const readCount = data.logs.filter(l => !!l.openedAt).length;
+      const unreadCount = data.logs.length - readCount;
+      container.innerHTML = `
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 12px;margin-bottom:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);border-radius:8px;font-size:0.8rem;">
+          <span style="color:rgba(255,255,255,0.75);font-weight:600;">Total: ${data.logs.length}</span>
+          <span style="background:rgba(16,185,129,0.16);color:#34d399;padding:2px 8px;border-radius:12px;font-weight:700;"><i class="fas fa-check-double"></i> ${readCount} Read</span>
+          <span style="background:rgba(251,191,36,0.16);color:#fbbf24;padding:2px 8px;border-radius:12px;font-weight:700;"><i class="fas fa-envelope"></i> ${unreadCount} Unread</span>
+        </div>
+      `;
       data.logs.forEach((log, idx) => {
         const sentDate = new Date(log.createdAt).toLocaleString();
         const openedBadge = log.openedAt
-          ? `<span style="background:#065f46;color:#34d399;font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:20px;margin-left:8px;"><i class="fas fa-eye" style="margin-right:3px;"></i>Opened ${new Date(log.openedAt).toLocaleString()}</span>`
+          ? `<span style="background:#065f46;color:#34d399;font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:20px;margin-left:8px;"><i class="fas fa-check-double" style="margin-right:3px;"></i>Read ${new Date(log.openedAt).toLocaleString()}</span>`
           : `<span style="background:rgba(251,191,36,.12);color:#fbbf24;font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:20px;margin-left:8px;"><i class="fas fa-envelope" style="margin-right:3px;"></i>Unread</span>`;
         const div  = document.createElement('div');
         div.className = 'email-log-item';
