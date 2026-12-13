@@ -50,6 +50,7 @@ router.post('/', async (req, res) => {
       note:        applicant.progressNote || '',
       status:      applicant.status      || 'Pending',
       stages:      STAGES,
+      stageStatuses: applicant.stageStatuses || [],
       requestedDocuments: (applicant.requestedDocuments || []).map(d => ({
         label: d.label,
         status: d.status || 'Pending',

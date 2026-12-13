@@ -1230,6 +1230,10 @@ if (getToken()) {
 }
 
 // ── Init ───────────────────────────────────────────────────────
+const _urlEmail = new URLSearchParams(window.location.search).get('email');
+if (_urlEmail && document.getElementById('loginEmail')) {
+  document.getElementById('loginEmail').value = _urlEmail.trim();
+}
 if (getToken()) { loadDashboard(); } else { showLogin(); }
 </script>
 </body>

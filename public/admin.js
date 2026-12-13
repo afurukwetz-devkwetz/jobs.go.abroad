@@ -254,6 +254,8 @@ document.addEventListener('DOMContentLoaded', () => {
       let matchDocs = true;
       if (docsFilter === 'missing') {
         matchDocs = a.requestedDocuments && a.requestedDocuments.some(d => !d.uploadedUrl || d.status === 'Pending' || d.status === 'Rejected');
+      } else if (docsFilter === 'unread_notices') {
+        matchDocs = (a.messageStats?.unread || 0) > 0;
       }
       
       const matchSearch = !query ||

@@ -363,18 +363,28 @@ function renderProgress(data) {
   if (tl) {
     tl.innerHTML = '';
     const isFinal = data.status === 'Approved' || data.status === 'Rejected';
+    const stageStatuses = Array.isArray(data.stageStatuses) && data.stageStatuses.length > 0 ? data.stageStatuses : null;
 
     STAGES.forEach((stage, i) => {
-      const done    = i < data.currentStep || (i === STAGES.length - 1 && isFinal);
-      const current = i === data.currentStep && !isFinal;
+      let done = i < data.currentStep || (i === STAGES.length - 1 && isFinal);
+      let current = i === data.currentStep && !isFinal;
+      let rejected = false;
+
+      if (stageStatuses && stageStatuses[i]) {
+        const st = stageStatuses[i];
+        if (st === 'Approved' || st === 'Verified') { done = true; current = false; }
+        else if (st === 'Rejected' || st === 'Failed') { done = false; current = false; rejected = true; }
+        else if (st === 'Under Review' || st === 'In Process' || st === 'Review') { done = false; current = true; }
+        else { done = false; current = false; }
+      }
 
       const dotCls   = done ? 'dot-done'    : current ? 'dot-current'    : 'dot-wait';
       const stepCls  = done ? 'done'        : current ? 'current'        : '';
       const lblCls   = done ? 'label-done'  : current ? 'label-current'  : 'label-wait';
       const dscCls   = done ? 'desc-done'   : current ? 'desc-current'   : 'desc-wait';
       const badgeCls = done ? 'badge-done'  : current ? 'badge-current'  : 'badge-wait';
-      const badgeTxt = done ? 'Completed'   : current ? 'In Progress'    : 'Pending';
-      const badgeIco = done ? 'fa-check'    : current ? 'fa-circle-dot'  : 'fa-circle';
+      const badgeTxt = done ? 'Completed'   : rejected ? 'Action Needed' : current ? 'In Progress' : 'Pending';
+      const badgeIco = done ? 'fa-check'    : rejected ? 'fa-times-circle' : current ? 'fa-circle-dot' : 'fa-circle';
       const dotIco   = done ? 'fa-check'    : stage.icon;
 
       tl.innerHTML += `
@@ -411,6 +421,8 @@ function renderProgress(data) {
     const unreadCount = notices.filter(n => n.unread).length;
 
     if (docs.length > 0 || notices.length > 0) {
+      const trackedEmail = (document.getElementById('trackEmail')?.value || '').trim();
+      const portalUrl = trackedEmail ? '/my-application?email=' + encodeURIComponent(trackedEmail) : '/my-application';
       const esc = s => String(s || '').replace(/<img[^>]*>/gi, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       let boxHtml = '';
 
@@ -421,7 +433,7 @@ function renderProgress(data) {
               <strong style="color:${pendingDocs.length ? '#fcd34d' : '#34d399'};font-size:0.9rem;">
                 <i class="fas fa-folder-open"></i> ${pendingDocs.length ? pendingDocs.length + ' Document Request' + (pendingDocs.length > 1 ? 's' : '') + ' Pending' : 'Requested Documents'}
               </strong>
-              <a href="/my-application" style="background:#1565c0;color:#fff;padding:6px 12px;border-radius:8px;text-decoration:none;font-size:0.78rem;font-weight:700;">
+              <a href="${portalUrl}" style="background:#1565c0;color:#fff;padding:6px 12px;border-radius:8px;text-decoration:none;font-size:0.78rem;font-weight:700;">
                 <i class="fas fa-upload"></i> Open Portal to Upload
               </a>
             </div>
@@ -447,7 +459,7 @@ function renderProgress(data) {
               <strong style="color:#93c5fd;font-size:0.9rem;">
                 <i class="fas fa-inbox"></i> Official Notices ${unreadCount > 0 ? '<span style="background:#ef4444;color:#fff;font-size:0.68rem;padding:2px 7px;border-radius:999px;margin-left:6px;">' + unreadCount + ' New</span>' : ''}
               </strong>
-              <a href="/my-application" style="color:#60a5fa;font-size:0.78rem;font-weight:600;text-decoration:underline;">View Full Portal &rarr;</a>
+              <a href="${portalUrl}" style="color:#60a5fa;font-size:0.78rem;font-weight:600;text-decoration:underline;">View Full Portal &rarr;</a>
             </div>
             ${notices.slice(0, 3).map(n => `
               <div style="padding:8px 0;border-top:1px solid rgba(255,255,255,0.08);font-size:0.82rem;">
