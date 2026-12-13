@@ -1219,6 +1219,8 @@ document.addEventListener('DOMContentLoaded', () => {
         alert(`Document request sent for: ${docLabel}`);
         if (docCustom) { docCustom.value = ''; docCustom.style.display = 'none'; }
         if (docSelect) docSelect.value = 'Passport Copy';
+        fetchApplicants();
+        loadEmailHistory(currentApplicant._id);
         switchTab('info');
       } else alert(data.error || 'Failed to request document');
     } catch { alert('Network error while requesting document.'); }

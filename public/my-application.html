@@ -652,7 +652,8 @@ async function loadDashboard() {
 
   try {
     const res  = await fetch(BASE + '/api/applicant/me', {
-      headers: { 'Authorization': 'Bearer ' + token }
+      headers: { 'Authorization': 'Bearer ' + token },
+      cache: 'no-store'
     });
     if (res.status === 401) { clearToken(); showLogin(); return; }
     const a = await res.json();
@@ -820,6 +821,8 @@ async function loadDashboard() {
             </div>`;
         }
       });
+    } else {
+      reqDocs.innerHTML = '';
     }
 
   } catch (err) {
@@ -895,15 +898,24 @@ async function loadPortalMessages() {
 }
 
 let portalMsgInterval = null;
+function refreshPortalLive() {
+  const editForm = document.getElementById('infoEditForm');
+  const isEditing = editForm && editForm.style.display !== 'none';
+  if (isEditing) {
+    loadPortalMessages();
+  } else {
+    loadDashboard();
+  }
+}
 function startPortalMessagePolling() {
   if (portalMsgInterval) clearInterval(portalMsgInterval);
   portalMsgInterval = setInterval(() => {
-    if (getToken() && !document.hidden) loadPortalMessages();
+    if (getToken() && !document.hidden) refreshPortalLive();
   }, 30000);
 }
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && getToken() && document.getElementById('dashboardPage')?.style.display === 'block') {
-    loadPortalMessages();
+    refreshPortalLive();
   }
 });
 
