@@ -402,6 +402,72 @@ function renderProgress(data) {
     }
   }
 
+  // Requested Documents & Official Portal Notices
+  const reqBox = document.getElementById('trackRequestsBox');
+  if (reqBox) {
+    const docs = Array.isArray(data.requestedDocuments) ? data.requestedDocuments : [];
+    const notices = Array.isArray(data.notices) ? data.notices : [];
+    const pendingDocs = docs.filter(d => !d.uploaded || d.status === 'Rejected');
+    const unreadCount = notices.filter(n => n.unread).length;
+
+    if (docs.length > 0 || notices.length > 0) {
+      const esc = s => String(s || '').replace(/<img[^>]*>/gi, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      let boxHtml = '';
+
+      if (docs.length > 0) {
+        boxHtml += `
+          <div style="padding:14px 16px;border-radius:12px;margin-bottom:12px;background:${pendingDocs.length ? 'rgba(245,158,11,0.12)' : 'rgba(16,185,129,0.08)'};border:1px solid ${pendingDocs.length ? 'rgba(245,158,11,0.4)' : 'rgba(16,185,129,0.3)'};">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+              <strong style="color:${pendingDocs.length ? '#fcd34d' : '#34d399'};font-size:0.9rem;">
+                <i class="fas fa-folder-open"></i> ${pendingDocs.length ? pendingDocs.length + ' Document Request' + (pendingDocs.length > 1 ? 's' : '') + ' Pending' : 'Requested Documents'}
+              </strong>
+              <a href="/my-application" style="background:#1565c0;color:#fff;padding:6px 12px;border-radius:8px;text-decoration:none;font-size:0.78rem;font-weight:700;">
+                <i class="fas fa-upload"></i> Open Portal to Upload
+              </a>
+            </div>
+            ${docs.map(d => {
+              const badge = d.status === 'Verified'
+                ? '<span style="color:#34d399;font-size:0.74rem;font-weight:700;">✓ Verified</span>'
+                : d.status === 'Rejected'
+                  ? '<span style="color:#fb7185;font-size:0.74rem;font-weight:700;">✕ Rejected — Re-upload Needed</span>'
+                  : d.uploaded
+                    ? '<span style="color:#fbbf24;font-size:0.74rem;font-weight:700;">⏳ Under Review</span>'
+                    : '<span style="color:#fbbf24;font-size:0.74rem;font-weight:700;">● Action Required</span>';
+              return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(255,255,255,0.08);font-size:0.83rem;color:#fff;">
+                <span>${esc(d.label)}</span>${badge}
+              </div>`;
+            }).join('')}
+          </div>`;
+      }
+
+      if (notices.length > 0) {
+        boxHtml += `
+          <div style="padding:14px 16px;border-radius:12px;background:rgba(59,130,246,0.09);border:1px solid rgba(96,165,250,0.32);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+              <strong style="color:#93c5fd;font-size:0.9rem;">
+                <i class="fas fa-inbox"></i> Official Notices ${unreadCount > 0 ? '<span style="background:#ef4444;color:#fff;font-size:0.68rem;padding:2px 7px;border-radius:999px;margin-left:6px;">' + unreadCount + ' New</span>' : ''}
+              </strong>
+              <a href="/my-application" style="color:#60a5fa;font-size:0.78rem;font-weight:600;text-decoration:underline;">View Full Portal &rarr;</a>
+            </div>
+            ${notices.slice(0, 3).map(n => `
+              <div style="padding:8px 0;border-top:1px solid rgba(255,255,255,0.08);font-size:0.82rem;">
+                <div style="color:#fff;font-weight:600;">
+                  ${n.unread ? '<span style="background:#3b82f6;color:#fff;font-size:0.65rem;padding:1px 6px;border-radius:5px;margin-right:6px;">NEW</span>' : ''}
+                  ${esc(n.subject)}
+                </div>
+                <div style="color:rgba(255,255,255,0.7);margin-top:3px;line-height:1.45;">${esc(n.body).replace(/\n/g, '<br>')}</div>
+              </div>`).join('')}
+          </div>`;
+      }
+
+      reqBox.innerHTML = boxHtml;
+      reqBox.style.display = 'block';
+    } else {
+      reqBox.innerHTML = '';
+      reqBox.style.display = 'none';
+    }
+  }
+
   // Show result card
   const resEl = document.getElementById('trackResult');
   if (resEl) resEl.style.display = 'block';

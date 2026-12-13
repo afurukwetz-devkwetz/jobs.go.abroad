@@ -32,6 +32,12 @@ router.post('/', async (req, res) => {
     // Guard: clamp progressStep to valid STAGES range
     const step = Math.min(Math.max(Number(applicant.progressStep) || 0, 0), STAGES.length - 1);
 
+    const recentLogs = await EmailLog.find({ applicantId: applicant._id })
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .select('templateName subject body openedAt createdAt')
+      .lean();
+
     res.json({
       found:       true,
       name:        `${applicant.firstName} ${applicant.lastName}`,
@@ -43,7 +49,20 @@ router.post('/', async (req, res) => {
       stageDesc:   STAGES[step].desc,
       note:        applicant.progressNote || '',
       status:      applicant.status      || 'Pending',
-      stages:      STAGES
+      stages:      STAGES,
+      requestedDocuments: (applicant.requestedDocuments || []).map(d => ({
+        label: d.label,
+        status: d.status || 'Pending',
+        uploaded: !!d.uploadedUrl,
+        adminNote: d.adminNote || ''
+      })),
+      notices: recentLogs.map(m => ({
+        templateName: m.templateName,
+        subject: m.subject,
+        body: m.body,
+        unread: !m.openedAt,
+        createdAt: m.createdAt
+      }))
     });
 
   } catch (err) {
